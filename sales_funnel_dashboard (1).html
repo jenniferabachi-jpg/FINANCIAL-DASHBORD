@@ -1,0 +1,1387 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>June Sales Funnel - Executive Dashboard</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts (Inter & JetBrains Mono) -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0fdf4',
+                            100: '#dcfce7',
+                            500: '#16a34a',
+                            600: '#15803d',
+                            700: '#166534',
+                            900: '#14532d',
+                        },
+                        darkBg: '#090d16',
+                        darkCard: '#111827',
+                        darkBorder: '#1f2937'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        .dark .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #374151;
+        }
+        .glass-panel {
+            backdrop-filter: blur(12px);
+        }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-darkBg text-slate-900 dark:text-slate-100 font-sans h-full flex flex-col transition-colors duration-200">
+
+<script>
+    // Primary customer funnel database extracted directly from image_2921fc.png
+    const BASE_SALES_RECORDS = [
+        { id: 1, customer: "WE EVOLVE", sales: 2998848.53, date: "26-Jun" },
+        { id: 2, customer: "SMOLLAN", sales: 2465092.80, date: "26-Jun" },
+        { id: 3, customer: "THE EVENT MANAGEMENT", sales: 1740000.00, date: "26-Jun" },
+        { id: 4, customer: "EXP MOMENTUM", sales: 1446860.00, date: "26-Jun" },
+        { id: 5, customer: "BRISK MARKETING", sales: 535920.00, date: "26-Jun" },
+        { id: 6, customer: "I&M BANK LTD", sales: 462079.54, date: "26-Jun" },
+        { id: 7, customer: "GOLDEN MARKETING", sales: 439640.00, date: "26-Jun" },
+        { id: 8, customer: "GAME CHANGER", sales: 227360.00, date: "26-Jun" },
+        { id: 9, customer: "GOODLIFE", sales: 161704.00, date: "26-Jun" },
+        { id: 10, customer: "TENx", sales: 127368.00, date: "26-Jun" },
+        { id: 11, customer: "EXTRAVIS", sales: 113680.00, date: "26-Jun" },
+        { id: 12, customer: "GIRO SEZ", sales: 94603.00, date: "26-Jun" },
+        { id: 13, customer: "AFRICA ADVANCE", sales: 94424.00, date: "26-Jun" },
+        { id: 14, customer: "HILALIUM&SONS", sales: 94424.00, date: "26-Jun" },
+        { id: 15, customer: "CEVA LOGISTICS", sales: 69020.00, date: "26-Jun" },
+        { id: 16, customer: "SENSE MARKETING", sales: 41760.00, date: "26-Jun" },
+        { id: 17, customer: "BETTERLINE LTD", sales: 32480.00, date: "26-Jun" },
+        { id: 18, customer: "CROWN RELOCATIONS", sales: 17864.00, date: "26-Jun" },
+        { id: 19, customer: "I&M FOUNDATION", sales: 12806.40, date: "26-Jun" }
+    ];
+
+    // Core application state
+    let salesData = JSON.parse(localStorage.getItem('funnel_sales_data')) || [...BASE_SALES_RECORDS];
+    let currentTab = 'dashboard'; // dashboard, ledger, metrics, simulator
+    let activeSegment = 'ALL';    // ALL, VIP (>=1M), MID (100k - 1M), LOW (<100k)
+    let displayFormat = 'raw';    // raw (KSh 1,234,567.00) vs short (KSh 1.23M)
+    let chartType = 'bar';        // bar, horizontal, doughnut, line
+    let textSearchQuery = '';
+    let sortKey = 'sales';
+    let sortDirection = 'desc';   // desc, asc
+
+    // Simulation Growth parameter
+    let globalGrowthFactor = 0;   // In percentage (e.g., +20% or -15%)
+
+    // Format helper utilities
+    function formatCurrency(value) {
+        if (value === null || value === undefined) return "KSh 0.00";
+        if (displayFormat === 'short') {
+            if (value >= 1000000) {
+                return "KSh " + (value / 1000000).toFixed(2) + "M";
+            } else if (value >= 1000) {
+                return "KSh " + (value / 1000).toFixed(1) + "K";
+            }
+            return "KSh " + value.toFixed(2);
+        }
+        return "KSh " + value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function calculateCumulativeData(dataset) {
+        // Sort descending to ensure perfect Pareto calculation
+        const sorted = [...dataset].sort((a, b) => b.sales - a.sales);
+        const runningTotalSum = sorted.reduce((sum, item) => sum + (item.sales * (1 + globalGrowthFactor / 100)), 0);
+        
+        let accumulator = 0;
+        return sorted.map(item => {
+            const scaledSales = item.sales * (1 + globalGrowthFactor / 100);
+            accumulator += scaledSales;
+            const fraction = runningTotalSum > 0 ? (accumulator / runningTotalSum) : 0;
+            return {
+                ...item,
+                scaledSales: scaledSales,
+                cumulativePct: fraction,
+                walletShare: runningTotalSum > 0 ? (scaledSales / runningTotalSum) : 0
+            };
+        });
+    }
+
+    function saveStateToStorage() {
+        localStorage.setItem('funnel_sales_data', JSON.stringify(salesData));
+    }
+
+    function resetToSystemDefaults() {
+        if (confirm("Are you sure you want to revert back to the exact June Sales figures from image_2921fc.png?")) {
+            salesData = JSON.parse(JSON.stringify(BASE_SALES_RECORDS));
+            globalGrowthFactor = 0;
+            const slider = document.getElementById('sandbox-growth-slider');
+            if (slider) slider.value = 0;
+            saveStateToStorage();
+            refreshWorkspace();
+        }
+    }
+</script>
+
+<div class="flex h-full overflow-hidden">
+    <!-- Left Navigation Sidebar -->
+    <aside class="w-64 bg-slate-900 text-slate-300 flex flex-col border-r border-slate-800 shrink-0 z-20">
+        <!-- Brand Header -->
+        <div class="p-6 border-b border-slate-800 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="bg-emerald-600 text-white p-2 rounded-xl shadow-lg shadow-emerald-500/20">
+                    <i data-lucide="funnel" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 class="font-extrabold text-white text-base tracking-tight leading-none">JUNE METRICS</h1>
+                    <span class="text-[9px] uppercase font-bold tracking-wider text-emerald-400">Customer Funnel</span>
+                </div>
+            </div>
+            <!-- Theme toggle -->
+            <button onclick="toggleColorTheme()" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition" title="Toggle theme mode">
+                <i data-lucide="sun" id="sun-icon" class="w-4 h-4 hidden"></i>
+                <i data-lucide="moon" id="moon-icon" class="w-4 h-4"></i>
+            </button>
+        </div>
+
+        <!-- Sidebar Navigation Buttons -->
+        <nav class="flex-1 px-3 py-6 space-y-1.5 overflow-y-auto custom-scrollbar">
+            <span class="px-3 text-[10px] font-bold text-slate-500 uppercase tracking-widest block mb-2">Main views</span>
+            
+            <button onclick="switchWorkspaceTab('dashboard')" id="side-tab-dashboard" class="w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl font-semibold transition text-left group">
+                <i data-lucide="layout-dashboard" class="w-4 h-4 group-hover:scale-110 transition duration-150"></i>
+                <span class="text-sm">Funnel Executive Overview</span>
+            </button>
+
+            <button onclick="switchWorkspaceTab('ledger')" id="side-tab-ledger" class="w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl font-semibold transition text-left group">
+                <i data-lucide="table" class="w-4 h-4 group-hover:scale-110 transition duration-150"></i>
+                <span class="text-sm flex-1">Customer Ledger</span>
+                <span class="bg-emerald-500/10 text-emerald-400 text-xs px-2 py-0.5 rounded-full font-bold font-mono" id="nav-badge-count">0</span>
+            </button>
+
+            <button onclick="switchWorkspaceTab('metrics')" id="side-tab-metrics" class="w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl font-semibold transition text-left group">
+                <i data-lucide="bar-chart-3" class="w-4 h-4 group-hover:scale-110 transition duration-150"></i>
+                <span class="text-sm">Distribution Analytics</span>
+            </button>
+
+            <div class="pt-4 my-3 border-t border-slate-800"></div>
+            <span class="px-3 text-[10px] font-bold text-slate-500 uppercase tracking-widest block mb-2">Simulation Sandbox</span>
+
+            <button onclick="switchWorkspaceTab('simulator')" id="side-tab-simulator" class="w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl font-semibold transition text-left group">
+                <i data-lucide="sliders" class="w-4 h-4 group-hover:scale-110 transition duration-150"></i>
+                <span class="text-sm">What-If Growth Planner</span>
+            </button>
+
+            <button onclick="resetToSystemDefaults()" class="w-full flex items-center space-x-3 px-3.5 py-2.5 text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 rounded-xl font-semibold transition text-left mt-10">
+                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                <span class="text-sm">Reset to image_2921fc</span>
+            </button>
+        </nav>
+
+        <!-- Sidebar footer status -->
+        <div class="p-4 border-t border-slate-800 bg-slate-950/40 text-center">
+            <p class="text-[10px] text-slate-500">Funnel Analysis Matrix</p>
+            <p class="text-[9px] font-mono text-emerald-500 mt-1 flex items-center justify-center space-x-1">
+                <span class="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse"></span>
+                <span>Active Ledger Mode</span>
+            </p>
+        </div>
+    </aside>
+
+    <!-- Main Workspace Frame -->
+    <main class="flex-1 flex flex-col overflow-hidden min-w-0">
+        <!-- Top Executive Bar -->
+        <header class="h-16 bg-white dark:bg-darkCard border-b border-slate-200 dark:border-darkBorder flex items-center justify-between px-6 shrink-0 transition-colors duration-200">
+            <div class="flex items-center space-x-3">
+                <h2 class="text-base font-bold text-slate-800 dark:text-white" id="header-view-title">Executive Sales Overview</h2>
+                <span class="hidden md:inline-flex bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 px-2.5 py-0.5 rounded-full text-[11px] font-semibold items-center">
+                    <i data-lucide="file-chart-line" class="w-3 h-3 mr-1 text-emerald-500"></i>
+                    Reference Sheet: image_2921fc.png
+                </span>
+            </div>
+
+            <!-- Global Quick Search and Actions -->
+            <div class="flex items-center space-x-4">
+                <div class="relative max-w-xs hidden sm:block">
+                    <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                        <i data-lucide="search" class="w-4 h-4"></i>
+                    </span>
+                    <input type="text" id="global-search" oninput="handleSearchEvent(this.value)" placeholder="Search customer accounts..." class="w-56 pl-9 pr-3 py-1.5 text-xs bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-emerald-500 rounded-lg outline-none text-slate-700 dark:text-slate-200 placeholder-slate-400 transition">
+                </div>
+
+                <button onclick="triggerNewCustomerModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-3 py-1.5 rounded-lg shadow-md shadow-emerald-500/10 flex items-center space-x-1.5 transition active:scale-95">
+                    <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                    <span>Add Record</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Dynamic Content Body Container -->
+        <div class="flex-1 overflow-y-auto p-6 custom-scrollbar">
+
+            <!-- Stat KPI Cards Panel -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6" id="kpi-banner-container">
+                <!-- CARD 1: Total Funnel Revenue -->
+                <div class="bg-white dark:bg-darkCard p-5 rounded-xl border border-slate-200 dark:border-darkBorder shadow-sm relative overflow-hidden">
+                    <div class="flex justify-between items-start">
+                        <span class="text-[10px] font-extrabold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Total Funnel June Sales</span>
+                        <div class="p-1.5 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-500 rounded-lg">
+                            <i data-lucide="banknote" class="w-4 h-4"></i>
+                        </div>
+                    </div>
+                    <div class="mt-2">
+                        <h3 class="text-xl font-bold font-mono text-slate-800 dark:text-white" id="stat-total-sales">$0.00</h3>
+                        <p class="text-[10px] text-slate-400 mt-1" id="stat-total-sales-delta">June baseline values</p>
+                    </div>
+                    <div class="absolute bottom-0 left-0 right-0 h-1 bg-emerald-500"></div>
+                </div>
+
+                <!-- CARD 2: Count of Accounts -->
+                <div class="bg-white dark:bg-darkCard p-5 rounded-xl border border-slate-200 dark:border-darkBorder shadow-sm relative overflow-hidden">
+                    <div class="flex justify-between items-start">
+                        <span class="text-[10px] font-extrabold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Active Client Accounts</span>
+                        <div class="p-1.5 bg-blue-50 dark:bg-blue-950/40 text-blue-500 rounded-lg">
+                            <i data-lucide="users-2" class="w-4 h-4"></i>
+                        </div>
+                    </div>
+                    <div class="mt-2">
+                        <h3 class="text-xl font-bold font-mono text-slate-800 dark:text-white" id="stat-account-count">0</h3>
+                        <p class="text-[10px] text-slate-400 mt-1" id="stat-average-deal">Average size: $0.00</p>
+                    </div>
+                    <div class="absolute bottom-0 left-0 right-0 h-1 bg-blue-500"></div>
+                </div>
+
+                <!-- CARD 3: Pareto Principle (80/20 Rule) Check -->
+                <div class="bg-white dark:bg-darkCard p-5 rounded-xl border border-slate-200 dark:border-darkBorder shadow-sm relative overflow-hidden">
+                    <div class="flex justify-between items-start">
+                        <span class="text-[10px] font-extrabold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Concentration Index (Top 4)</span>
+                        <div class="p-1.5 bg-amber-50 dark:bg-amber-950/40 text-amber-500 rounded-lg">
+                            <i data-lucide="pie-chart" class="w-4 h-4"></i>
+                        </div>
+                    </div>
+                    <div class="mt-2">
+                        <h3 class="text-xl font-bold font-mono text-slate-800 dark:text-white" id="stat-pareto-ratio">0.0%</h3>
+                        <p class="text-[10px] text-slate-400 mt-1">Wallet share of top 4 accounts</p>
+                    </div>
+                    <div class="absolute bottom-0 left-0 right-0 h-1 bg-amber-500"></div>
+                </div>
+
+                <!-- CARD 4: Target Forecast Progress -->
+                <div class="bg-white dark:bg-darkCard p-5 rounded-xl border border-slate-200 dark:border-darkBorder shadow-sm relative overflow-hidden">
+                    <div class="flex justify-between items-start">
+                        <span class="text-[10px] font-extrabold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Funnel Efficiency Goal</span>
+                        <div class="p-1.5 bg-purple-50 dark:bg-purple-950/40 text-purple-500 rounded-lg">
+                            <i data-lucide="target" class="w-4 h-4"></i>
+                        </div>
+                    </div>
+                    <div class="mt-2">
+                        <h3 class="text-xl font-bold font-mono text-slate-800 dark:text-white" id="stat-growth-outlook">Normal (0%)</h3>
+                        <p class="text-[10px] text-slate-400 mt-1" id="stat-growth-outlook-info">No growth factor applied</p>
+                    </div>
+                    <div class="absolute bottom-0 left-0 right-0 h-1 bg-purple-500"></div>
+                </div>
+            </div>
+
+            <!-- TAB PANELS -->
+
+            <!-- VIEW 1: EXECUTIVE DASHBOARD VIEW -->
+            <div id="view-dashboard-pane" class="space-y-6">
+                <!-- Advanced Controls Ribbon -->
+                <div class="bg-white dark:bg-darkCard p-4 rounded-xl border border-slate-200 dark:border-darkBorder shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <!-- Left: Customer Tier Segment Filter Buttons (Toggle) -->
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-xs font-bold text-slate-400 uppercase tracking-wider mr-2">Filter Tier:</span>
+                        <button onclick="toggleSegmentFilter('ALL')" id="toggle-seg-all" class="px-3 py-1 rounded-lg text-xs font-semibold transition">
+                            All Tiers
+                        </button>
+                        <button onclick="toggleSegmentFilter('VIP')" id="toggle-seg-vip" class="px-3 py-1 rounded-lg text-xs font-semibold transition">
+                            High Value (≥ KSh 1M)
+                        </button>
+                        <button onclick="toggleSegmentFilter('MID')" id="toggle-seg-mid" class="px-3 py-1 rounded-lg text-xs font-semibold transition">
+                            Mid Market (KSh 100K–1M)
+                        </button>
+                        <button onclick="toggleSegmentFilter('LOW')" id="toggle-seg-low" class="px-3 py-1 rounded-lg text-xs font-semibold transition">
+                            Long Tail (< KSh 100K)
+                        </button>
+                    </div>
+
+                    <!-- Right: Quick Dashboard Options -->
+                    <div class="flex flex-wrap items-center gap-3">
+                        <!-- Chart type toggler -->
+                        <div class="flex items-center space-x-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg">
+                            <button onclick="toggleChartRepresentation('bar')" id="chart-toggle-bar" class="p-1 rounded transition" title="Vertical Columns">
+                                <i data-lucide="bar-chart-2" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="toggleChartRepresentation('horizontal')" id="chart-toggle-horizontal" class="p-1 rounded transition" title="Horizontal Bars">
+                                <i data-lucide="align-left" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="toggleChartRepresentation('doughnut')" id="chart-toggle-doughnut" class="p-1 rounded transition" title="Doughnut Share">
+                                <i data-lucide="pie-chart" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+
+                        <!-- Short / Raw currency toggler -->
+                        <button onclick="toggleCurrencyOutput()" id="currency-display-toggle" class="px-3 py-1 border border-slate-200 dark:border-darkBorder rounded-lg text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition flex items-center space-x-1.5">
+                            <i data-lucide="coins" class="w-3.5 h-3.5 text-emerald-500"></i>
+                            <span id="currency-toggle-label">Short Values</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Main Visualization Panel -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Column 1 & 2: Primary Visual Chart -->
+                    <div class="bg-white dark:bg-darkCard p-6 rounded-xl border border-slate-200 dark:border-darkBorder shadow-sm lg:col-span-2">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <h4 class="font-bold text-slate-800 dark:text-white text-sm" id="main-chart-title">June Customer Distribution Map</h4>
+                                <p class="text-xs text-slate-400">Graph representing current funnel accounts ordered by relative size</p>
+                            </div>
+                            <div class="text-xs font-mono font-semibold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded" id="chart-data-count">
+                                0 Accounts Loaded
+                            </div>
+                        </div>
+                        <div class="h-80 relative">
+                            <canvas id="primary-sales-chart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Column 3: Funnel Cumulative Breakdown -->
+                    <div class="bg-white dark:bg-darkCard p-6 rounded-xl border border-slate-200 dark:border-darkBorder shadow-sm flex flex-col justify-between">
+                        <div>
+                            <h4 class="font-bold text-slate-800 dark:text-white text-sm mb-1">Concentration Funnel Status</h4>
+                            <p class="text-xs text-slate-400 mb-4">Cumulative distribution levels of total revenues</p>
+                            
+                            <div class="space-y-4" id="mini-funnel-indicators">
+                                <!-- Hydrated dynamically -->
+                            </div>
+                        </div>
+
+                        <div class="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800">
+                            <div class="text-xs text-slate-500 flex items-center justify-between">
+                                <span>Concentration Level:</span>
+                                <span class="font-bold text-amber-500" id="funnel-concentration-label">Extremely High</span>
+                            </div>
+                            <p class="text-[10px] text-slate-400 mt-1 leading-relaxed">
+                                High values confirm a heavy reliance on a few critical accounts (e.g., WE EVOLVE & SMOLLAN represent over 49% of entire sales).
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Secondary layout: Top 5 Performers & Quick Stats -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Top Performers -->
+                    <div class="bg-white dark:bg-darkCard p-6 rounded-xl border border-slate-200 dark:border-darkBorder shadow-sm">
+                        <div class="flex items-center justify-between mb-4">
+                            <h4 class="font-bold text-slate-800 dark:text-white text-sm">Top June Account Performance</h4>
+                            <span class="text-xs text-emerald-500 font-bold flex items-center">
+                                <i data-lucide="trending-up" class="w-3.5 h-3.5 mr-1"></i>
+                                Top Accounts
+                            </span>
+                        </div>
+                        <div class="divide-y divide-slate-100 dark:divide-slate-800" id="top-accounts-list">
+                            <!-- Populated dynamically -->
+                        </div>
+                    </div>
+
+                    <!-- Market Long-Tail Growth opportunities -->
+                    <div class="bg-white dark:bg-darkCard p-6 rounded-xl border border-slate-200 dark:border-darkBorder shadow-sm">
+                        <div class="flex items-center justify-between mb-4">
+                            <h4 class="font-bold text-slate-800 dark:text-white text-sm">Tail-End Segment Overview</h4>
+                            <span class="text-xs text-blue-500 font-bold flex items-center">
+                                <i data-lucide="layers" class="w-3.5 h-3.5 mr-1"></i>
+                                Incubator Tiers
+                            </span>
+                        </div>
+                        <div class="space-y-3" id="tail-end-info-panel">
+                            <!-- Populated dynamically -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW 2: CUSTOMER LEDGER SPREADSHEET MATRIX -->
+            <div id="view-ledger-pane" class="space-y-4 hidden">
+                <div class="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white dark:bg-darkCard p-4 rounded-xl border border-slate-200 dark:border-darkBorder shadow-sm">
+                    <!-- Left search -->
+                    <div class="relative w-full sm:w-72">
+                        <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                            <i data-lucide="filter" class="w-3.5 h-3.5"></i>
+                        </span>
+                        <input type="text" id="ledger-search" oninput="handleSearchEvent(this.value)" placeholder="Filter ledger rows..." class="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-darkBorder rounded-lg outline-none focus:border-emerald-500 text-slate-700 dark:text-slate-200 transition">
+                    </div>
+
+                    <!-- Add customer shortcut button -->
+                    <div class="flex items-center space-x-2">
+                        <button onclick="triggerNewCustomerModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-3.5 py-1.5 rounded-lg font-semibold flex items-center space-x-1.5 transition">
+                            <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
+                            <span>Create Customer Entry</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Spreadsheet Layout Table -->
+                <div class="bg-white dark:bg-darkCard rounded-xl border border-slate-200 dark:border-darkBorder shadow-sm overflow-hidden">
+                    <div class="overflow-x-auto custom-scrollbar">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-800 text-slate-200 border-b border-slate-700 text-xs font-mono uppercase font-semibold">
+                                    <th class="py-3 px-4 text-center w-20">Index</th>
+                                    <th class="py-3 px-4">Month</th>
+                                    <th class="py-3 px-4 cursor-pointer hover:bg-slate-700 transition" onclick="triggerLedgerSort('customer')">
+                                        <div class="flex items-center space-x-1">
+                                            <span>Customer Account</span>
+                                            <i data-lucide="chevrons-up-down" class="w-3 h-3 text-slate-400"></i>
+                                        </div>
+                                    </th>
+                                    <th class="py-3 px-4 text-right cursor-pointer hover:bg-slate-700 transition" onclick="triggerLedgerSort('sales')">
+                                        <div class="flex items-center justify-end space-x-1">
+                                            <span>Total June Sales (KSh)</span>
+                                            <i data-lucide="chevrons-up-down" class="w-3 h-3 text-slate-400"></i>
+                                        </div>
+                                    </th>
+                                    <th class="py-3 px-4 text-right">June Cumulative %</th>
+                                    <th class="py-3 px-4 text-center">Wallet Share Progress</th>
+                                    <th class="py-3 px-4 text-center">Action Controls</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 dark:divide-slate-800 text-xs" id="ledger-table-rows">
+                                <!-- Populated dynamically -->
+                            </tbody>
+                            <tfoot>
+                                <tr class="bg-slate-100 dark:bg-slate-900/60 font-bold text-sm border-t-2 border-slate-300 dark:border-slate-800">
+                                    <td class="py-4 px-4 text-slate-500 font-mono text-center">TOTAL</td>
+                                    <td class="py-4 px-4 text-slate-400 font-mono">JUNE</td>
+                                    <td class="py-4 px-4" id="ledger-total-accounts-count">0 Customer Accounts</td>
+                                    <td class="py-4 px-4 text-right font-mono text-emerald-600 dark:text-emerald-400 font-bold text-base" id="ledger-total-sales-sum">KSh 0.00</td>
+                                    <td class="py-4 px-4 text-right font-mono text-blue-500">100.00%</td>
+                                    <td class="py-4 px-4 text-center">
+                                        <div class="w-24 bg-slate-200 dark:bg-slate-700 h-2 rounded-full mx-auto overflow-hidden">
+                                            <div class="bg-emerald-500 h-full w-full"></div>
+                                        </div>
+                                    </td>
+                                    <td class="py-4 px-4"></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW 3: DISTRIBUTION ANALYTICS -->
+            <div id="view-metrics-pane" class="space-y-6 hidden">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Concentrated Pareto analysis diagram -->
+                    <div class="bg-white dark:bg-darkCard p-6 rounded-xl border border-slate-200 dark:border-darkBorder shadow-sm">
+                        <h4 class="font-bold text-slate-800 dark:text-white text-sm mb-1">June Sales Funnel Analytics Matrix</h4>
+                        <p class="text-xs text-slate-400 mb-6">Evaluating wallet share of customers in descending order</p>
+                        
+                        <div class="space-y-4" id="distribution-progress-bars">
+                            <!-- Hydrated dynamically -->
+                        </div>
+                    </div>
+
+                    <!-- Client segment statistics layout -->
+                    <div class="bg-white dark:bg-darkCard p-6 rounded-xl border border-slate-200 dark:border-darkBorder shadow-sm flex flex-col justify-between">
+                        <div>
+                            <h4 class="font-bold text-slate-800 dark:text-white text-sm mb-2">Portfolio Segment Highlights</h4>
+                            <p class="text-xs text-slate-400 mb-6">Aggregation stats by operational thresholds</p>
+                            
+                            <div class="grid grid-cols-1 gap-4" id="tier-breakdown-cards">
+                                <!-- Hydrated dynamically -->
+                            </div>
+                        </div>
+
+                        <div class="bg-emerald-500/5 dark:bg-emerald-500/10 border border-emerald-500/10 dark:border-emerald-500/20 rounded-xl p-4 mt-6">
+                            <h5 class="text-xs font-bold text-emerald-500 flex items-center space-x-1.5 mb-1">
+                                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                                <span>Optimization Observation</span>
+                            </h5>
+                            <p class="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                                The bottom 10 customer accounts (VIP incubator segment) account for less than 6.5% of total sales volume. Providing targeted micro-growth plans to these tiers is highly recommended.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW 4: SIMULATION PLANNING SANDBOX -->
+            <div id="view-simulator-pane" class="space-y-6 hidden">
+                <div class="bg-white dark:bg-darkCard p-6 rounded-xl border border-slate-200 dark:border-darkBorder shadow-sm">
+                    <div class="max-w-2xl mb-6">
+                        <h3 class="text-lg font-bold text-slate-800 dark:text-white flex items-center space-x-2">
+                            <span class="bg-purple-500/10 text-purple-500 p-1.5 rounded-lg"><i data-lucide="sliders" class="w-5 h-5"></i></span>
+                            <span>Interactive Funnel Target Sandbox</span>
+                        </h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-2 leading-relaxed">
+                            Drag the target growth simulation tool below to forecast portfolio expansion. The live engine will immediately recalculate the entire June portfolio, adjusting cumulative thresholds and share of wallet balances.
+                        </p>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 border-t border-slate-100 dark:border-slate-800 pt-6">
+                        <!-- Left Growth Tool control -->
+                        <div class="space-y-6">
+                            <div class="space-y-2">
+                                <div class="flex justify-between items-center">
+                                    <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Global Customer Funnel Growth</label>
+                                    <span class="text-xs font-mono font-bold bg-purple-500/10 text-purple-500 px-2 py-0.5 rounded-lg" id="sandbox-slider-value">Baseline (0%)</span>
+                                </div>
+                                <input type="range" id="sandbox-growth-slider" min="-50" max="100" value="0" oninput="handleSandboxSliderChange(this.value)" class="w-full h-2 bg-slate-200 dark:bg-slate-800 rounded-lg appearance-none cursor-pointer accent-purple-500">
+                                <div class="flex justify-between text-[10px] text-slate-400">
+                                    <span>-50% Market Decay</span>
+                                    <span>Baseline (0%)</span>
+                                    <span>+100% Growth Expansion</span>
+                                </div>
+                            </div>
+
+                            <div class="bg-slate-50 dark:bg-slate-900/40 p-4 rounded-xl border border-slate-100 dark:border-slate-800">
+                                <h5 class="text-xs font-bold text-slate-700 dark:text-slate-300 mb-2 flex items-center gap-1.5">
+                                    <i data-lucide="info" class="w-3.5 h-3.5 text-blue-500"></i>
+                                    Sandbox Projections Formula
+                                </h5>
+                                <p class="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                                    Every customer's June total sales records are scaled by <code class="font-mono bg-slate-200 dark:bg-slate-800 px-1 rounded text-xs">June Sales * (1 + Growth / 100)</code>. Cumulative sales represent Pareto calculations over the new totals.
+                                </p>
+                            </div>
+                        </div>
+
+                        <!-- Right Forecast Results -->
+                        <div class="bg-slate-50 dark:bg-slate-900/50 p-6 rounded-xl border border-slate-100 dark:border-darkBorder flex flex-col justify-between">
+                            <div class="space-y-4">
+                                <h4 class="text-xs font-bold text-slate-400 uppercase tracking-widest">Simulated Outlook Outcomes</h4>
+                                
+                                <div class="space-y-3">
+                                    <div class="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-2">
+                                        <span class="text-xs font-semibold text-slate-500">Simulated Total Revenue:</span>
+                                        <div class="text-right">
+                                            <span class="text-base font-bold font-mono text-purple-500" id="sim-outcome-revenue">KSh 0.00</span>
+                                            <p class="text-[9px] text-slate-400" id="sim-outcome-delta">No deviation from baseline</p>
+                                        </div>
+                                    </div>
+
+                                    <div class="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-2">
+                                        <span class="text-xs font-semibold text-slate-500">Average Account Deal Size:</span>
+                                        <div class="text-right">
+                                            <span class="text-sm font-bold font-mono text-slate-700 dark:text-slate-300" id="sim-outcome-average">KSh 0.00</span>
+                                        </div>
+                                    </div>
+
+                                    <div class="flex justify-between items-center">
+                                        <span class="text-xs font-semibold text-slate-500">Funnel Target Level:</span>
+                                        <div class="text-right">
+                                            <span class="text-xs font-bold bg-emerald-500/10 text-emerald-500 px-2.5 py-0.5 rounded-full" id="sim-outcome-level">Operational Target</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <button onclick="resetToSystemDefaults()" class="mt-6 w-full py-2 bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg text-xs font-bold transition">
+                                Reset Simulation Baseline
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+</div>
+
+<!-- FORM DIALOG: ADD/EDIT CUSTOMER -->
+<div id="customer-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 hidden opacity-0 transition-opacity duration-200">
+    <div class="bg-white dark:bg-darkCard w-full max-w-md rounded-2xl shadow-xl border border-slate-200 dark:border-darkBorder overflow-hidden transform scale-95 transition-transform duration-200">
+        <!-- Header -->
+        <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 flex justify-between items-center">
+            <h3 id="modal-title" class="font-bold text-slate-800 dark:text-white text-sm">Create New Funnel Customer</h3>
+            <button onclick="closeCustomerModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-white transition">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+        </div>
+
+        <!-- Body / Inputs -->
+        <form id="customer-form" onsubmit="handleCustomerFormSubmit(event)" class="p-5 space-y-4">
+            <input type="hidden" id="form-item-id">
+
+            <div>
+                <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1">Customer / Brand Name</label>
+                <div class="relative">
+                    <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                        <i data-lucide="building" class="w-3.5 h-3.5"></i>
+                    </span>
+                    <input type="text" id="form-customer-name" required placeholder="e.g. CORE VENTURES LTD" class="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-darkBorder rounded-lg outline-none focus:border-emerald-500 text-slate-800 dark:text-slate-200 font-semibold">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1">Total Sales (KSh)</label>
+                    <input type="number" id="form-sales-val" required step="0.01" min="0" placeholder="0.00" class="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-darkBorder rounded-lg outline-none focus:border-emerald-500 text-slate-800 dark:text-slate-200 font-semibold font-mono">
+                </div>
+
+                <div>
+                    <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1">Record Month</label>
+                    <input type="text" id="form-date-val" required value="26-Jun" placeholder="26-Jun" class="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-darkBorder rounded-lg outline-none focus:border-emerald-500 text-slate-800 dark:text-slate-200 font-semibold font-mono">
+                </div>
+            </div>
+
+            <!-- Calculated Wallet share feedback placeholder -->
+            <div class="bg-slate-50 dark:bg-slate-900/60 p-3 rounded-xl border border-slate-100 dark:border-slate-800 text-center text-[10px] text-slate-500">
+                Newly inserted values are automatically integrated into June Pareto projections and sorting cascades.
+            </div>
+
+            <!-- Actions footer -->
+            <div class="pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-end space-x-2">
+                <button type="button" onclick="closeCustomerModal()" class="px-4 py-2 rounded-lg border border-slate-200 dark:border-darkBorder text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold transition">
+                    Cancel
+                </button>
+                <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-xs font-bold transition flex items-center space-x-1">
+                    <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                    <span id="form-submit-text">Add Customer</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    // Local chart instance reference
+    let funnelChartInstance = null;
+
+    // Theme mode management
+    function initThemeMode() {
+        if (localStorage.getItem('theme_choice') === 'light') {
+            document.documentElement.classList.remove('dark');
+            document.getElementById('sun-icon').classList.add('hidden');
+            document.getElementById('moon-icon').classList.remove('hidden');
+        } else {
+            // Default to premium dark theme
+            document.documentElement.classList.add('dark');
+            document.getElementById('sun-icon').classList.remove('hidden');
+            document.getElementById('moon-icon').classList.add('hidden');
+        }
+    }
+
+    function toggleColorTheme() {
+        if (document.documentElement.classList.contains('dark')) {
+            document.documentElement.classList.remove('dark');
+            localStorage.setItem('theme_choice', 'light');
+            document.getElementById('sun-icon').classList.add('hidden');
+            document.getElementById('moon-icon').classList.remove('hidden');
+        } else {
+            document.documentElement.classList.add('dark');
+            localStorage.setItem('theme_choice', 'dark');
+            document.getElementById('sun-icon').classList.remove('hidden');
+            document.getElementById('moon-icon').classList.add('hidden');
+        }
+        refreshWorkspace();
+    }
+
+    // Switch workspaces view panels
+    function switchWorkspaceTab(tab) {
+        currentTab = tab;
+
+        // Hide all viewpanes
+        document.getElementById('view-dashboard-pane').classList.add('hidden');
+        document.getElementById('view-ledger-pane').classList.add('hidden');
+        document.getElementById('view-metrics-pane').classList.add('hidden');
+        document.getElementById('view-simulator-pane').classList.add('hidden');
+
+        // Reset active state class triggers on navigation elements
+        ['dashboard', 'ledger', 'metrics', 'simulator'].forEach(id => {
+            const sideEl = document.getElementById(`side-tab-${id}`);
+            if (sideEl) {
+                sideEl.classList.remove('bg-emerald-600', 'text-white', 'shadow-lg', 'shadow-emerald-500/20');
+                sideEl.classList.add('text-slate-400', 'hover:bg-slate-800/40', 'hover:text-white');
+            }
+        });
+
+        // Show active viewpane
+        document.getElementById(`view-${tab}-pane`).classList.remove('hidden');
+
+        // Apply active highlights to side tabs
+        const activeSide = document.getElementById(`side-tab-${tab}`);
+        if (activeSide) {
+            activeSide.classList.remove('text-slate-400', 'hover:bg-slate-800/40', 'hover:text-white');
+            activeSide.classList.add('bg-emerald-600', 'text-white', 'shadow-lg', 'shadow-emerald-500/20');
+        }
+
+        // Change Header text
+        const titles = {
+            'dashboard': 'Executive Sales Dashboard',
+            'ledger': 'Customer Matrix & Funnel Spreadsheet',
+            'metrics': 'Distribution & Concentration Analytics',
+            'simulator': 'Funnel Projections Planning Tool'
+        };
+        document.getElementById('header-view-title').textContent = titles[tab] || 'Funnel Analytics';
+
+        refreshWorkspace();
+    }
+
+    // Modal forms toggles
+    function triggerNewCustomerModal() {
+        document.getElementById('modal-title').textContent = "Create New Funnel Customer";
+        document.getElementById('form-item-id').value = "";
+        document.getElementById('form-customer-name').value = "";
+        document.getElementById('form-sales-val').value = "";
+        document.getElementById('form-date-val').value = "26-Jun";
+        document.getElementById('form-submit-text').textContent = "Add Customer";
+
+        const modal = document.getElementById('customer-modal');
+        modal.classList.remove('hidden');
+        setTimeout(() => {
+            modal.classList.remove('opacity-0');
+            modal.querySelector('.transform').classList.remove('scale-95');
+        }, 10);
+    }
+
+    function triggerEditCustomerModal(id) {
+        const item = salesData.find(x => x.id === id);
+        if (!item) return;
+
+        document.getElementById('modal-title').textContent = "Edit Customer Parameters";
+        document.getElementById('form-item-id').value = item.id;
+        document.getElementById('form-customer-name').value = item.customer;
+        document.getElementById('form-sales-val').value = item.sales;
+        document.getElementById('form-date-val').value = item.date;
+        document.getElementById('form-submit-text').textContent = "Save Changes";
+
+        const modal = document.getElementById('customer-modal');
+        modal.classList.remove('hidden');
+        setTimeout(() => {
+            modal.classList.remove('opacity-0');
+            modal.querySelector('.transform').classList.remove('scale-95');
+        }, 10);
+    }
+
+    function closeCustomerModal() {
+        const modal = document.getElementById('customer-modal');
+        modal.classList.add('opacity-0');
+        modal.querySelector('.transform').classList.add('scale-95');
+        setTimeout(() => {
+            modal.classList.add('hidden');
+        }, 200);
+    }
+
+    // Modal submit handler
+    function handleCustomerFormSubmit(event) {
+        event.preventDefault();
+
+        const formId = document.getElementById('form-item-id').value;
+        const formCustomer = document.getElementById('form-customer-name').value.trim();
+        const formSales = parseFloat(document.getElementById('form-sales-val').value) || 0;
+        const formDate = document.getElementById('form-date-val').value.trim();
+
+        if (formId) {
+            // Edit mode
+            const index = salesData.findIndex(x => x.id === parseInt(formId));
+            if (index > -1) {
+                salesData[index] = { id: parseInt(formId), customer: formCustomer, sales: formSales, date: formDate };
+            }
+        } else {
+            // Create mode
+            const nextId = salesData.length > 0 ? Math.max(...salesData.map(x => x.id)) + 1 : 1;
+            salesData.push({ id: nextId, customer: formCustomer, sales: formSales, date: formDate });
+        }
+
+        saveStateToStorage();
+        closeCustomerModal();
+        refreshWorkspace();
+    }
+
+    // Delete single customer
+    function deleteCustomerEntry(id) {
+        const item = salesData.find(x => x.id === id);
+        if (!item) return;
+
+        if (confirm(`Remove "${item.customer}" from the active portfolio funnel?`)) {
+            salesData = salesData.filter(x => x.id !== id);
+            saveStateToStorage();
+            refreshWorkspace();
+        }
+    }
+
+    // Quick toggles triggers
+    function toggleSegmentFilter(segment) {
+        activeSegment = segment;
+        refreshWorkspace();
+    }
+
+    function toggleChartRepresentation(type) {
+        chartType = type;
+        refreshWorkspace();
+    }
+
+    function toggleCurrencyOutput() {
+        displayFormat = displayFormat === 'raw' ? 'short' : 'raw';
+        document.getElementById('currency-toggle-label').textContent = displayFormat === 'short' ? 'Raw Values' : 'Short Values';
+        refreshWorkspace();
+    }
+
+    function triggerLedgerSort(column) {
+        if (sortKey === column) {
+            sortDirection = sortDirection === 'desc' ? 'asc' : 'desc';
+        } else {
+            sortKey = column;
+            sortDirection = 'desc';
+        }
+        refreshWorkspace();
+    }
+
+    function handleSearchEvent(query) {
+        textSearchQuery = query.toLowerCase();
+        
+        // Synchronize values of both search inputs
+        const globInput = document.getElementById('global-search');
+        const ledInput = document.getElementById('ledger-search');
+        if (globInput) globInput.value = query;
+        if (ledInput) ledInput.value = query;
+
+        refreshWorkspace();
+    }
+
+    function handleSandboxSliderChange(value) {
+        globalGrowthFactor = parseFloat(value);
+        document.getElementById('sandbox-slider-value').textContent = (globalGrowthFactor >= 0 ? '+' : '') + globalGrowthFactor + '%';
+        refreshWorkspace();
+    }
+
+    // Master Workspace Refresh Engine
+    function refreshWorkspace() {
+        // A. Filter & Scale Data dynamically
+        const calculatedDataset = calculateCumulativeData(salesData);
+
+        // Calculate totals across whole funnel
+        const activeCount = salesData.length;
+        const finalSalesSum = calculatedDataset.reduce((sum, item) => sum + item.scaledSales, 0);
+        const baselineSalesSum = BASE_SALES_RECORDS.reduce((sum, item) => sum + item.sales, 0);
+
+        // Render general sidebar badges
+        document.getElementById('nav-badge-count').textContent = activeCount;
+
+        // B. Update KPI stats top banners
+        updateStatsBanners(calculatedDataset, finalSalesSum, baselineSalesSum, activeCount);
+
+        // C. Render corresponding viewpanes depending on active tab status
+        if (currentTab === 'dashboard') {
+            renderDashboardView(calculatedDataset, finalSalesSum);
+        } else if (currentTab === 'ledger') {
+            renderLedgerView(calculatedDataset, finalSalesSum);
+        } else if (currentTab === 'metrics') {
+            renderMetricsView(calculatedDataset, finalSalesSum);
+        } else if (currentTab === 'simulator') {
+            renderSimulatorView(finalSalesSum, baselineSalesSum);
+        }
+
+        // Apply icons after structural updates
+        lucide.createIcons();
+    }
+
+    // KPI stats renderer
+    function updateStatsBanners(dataset, totalSales, baselineTotal, activeCount) {
+        document.getElementById('stat-total-sales').textContent = formatCurrency(totalSales);
+
+        // Calculate Average deal size
+        const averageDeal = activeCount > 0 ? (totalSales / activeCount) : 0;
+        document.getElementById('stat-average-deal').textContent = `Average ticket: ${formatCurrency(averageDeal)}`;
+        document.getElementById('stat-account-count').textContent = activeCount;
+
+        // Compute Concentration index (Top 4 customer wallets)
+        const sorted = [...dataset].sort((a, b) => b.sales - a.sales);
+        const top4Sum = sorted.slice(0, 4).reduce((sum, x) => sum + x.scaledSales, 0);
+        const ratio = totalSales > 0 ? (top4Sum / totalSales) * 100 : 0;
+        document.getElementById('stat-pareto-ratio').textContent = `${ratio.toFixed(1)}%`;
+
+        // Growth planner feedback
+        const targetLabel = document.getElementById('stat-growth-outlook');
+        const targetInfo = document.getElementById('stat-growth-outlook-info');
+
+        if (globalGrowthFactor === 0) {
+            targetLabel.textContent = "Normal (0%)";
+            targetLabel.className = "text-xl font-bold font-mono text-slate-800 dark:text-white";
+            targetInfo.textContent = "Standard June baselines";
+        } else if (globalGrowthFactor > 0) {
+            targetLabel.textContent = `Expanded (+${globalGrowthFactor}%)`;
+            targetLabel.className = "text-xl font-bold font-mono text-emerald-500";
+            targetInfo.textContent = `Surplus of ${formatCurrency(totalSales - (totalSales / (1 + globalGrowthFactor/100)))}`;
+        } else {
+            targetLabel.textContent = `Decay (${globalGrowthFactor}%)`;
+            targetLabel.className = "text-xl font-bold font-mono text-rose-500";
+            targetInfo.textContent = `Reduction of ${formatCurrency((totalSales / (1 + globalGrowthFactor/100)) - totalSales)}`;
+        }
+    }
+
+    // View 1 Renderer: EXECUTIVE DASHBOARD
+    function renderDashboardView(dataset, totalSales) {
+        // A. Filter Tiers Segment
+        let filtered = dataset.filter(item => {
+            const matchesSearch = item.customer.toLowerCase().includes(textSearchQuery);
+            if (!matchesSearch) return false;
+
+            if (activeSegment === 'VIP') return item.sales >= 1000000;
+            if (activeSegment === 'MID') return item.sales >= 100000 && item.sales < 1000000;
+            if (activeSegment === 'LOW') return item.sales < 100000;
+            return true;
+        });
+
+        // Toggle segment buttons state classes
+        ['ALL', 'VIP', 'MID', 'LOW'].forEach(seg => {
+            const btn = document.getElementById(`toggle-seg-${seg.toLowerCase()}`);
+            if (btn) {
+                if (activeSegment === seg) {
+                    btn.className = "px-3 py-1 bg-emerald-600 dark:bg-emerald-500 text-white text-xs font-bold rounded-lg shadow transition";
+                } else {
+                    btn.className = "px-3 py-1 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold rounded-lg transition";
+                }
+            }
+        });
+
+        // B. Update Chart data count indicators
+        document.getElementById('chart-data-count').textContent = `${filtered.length} Tiers Displayed`;
+
+        // C. Render Chart.js
+        renderPrimaryChartObject(filtered);
+
+        // D. Render Cumulative mini list
+        const miniContainer = document.getElementById('mini-funnel-indicators');
+        miniContainer.innerHTML = '';
+
+        // Capture Top levels
+        const VIP_Accounts = dataset.filter(x => x.scaledSales >= 1000000);
+        const MID_Accounts = dataset.filter(x => x.scaledSales >= 100000 && x.scaledSales < 1000000);
+        const LOW_Accounts = dataset.filter(x => x.scaledSales < 100000);
+
+        const sumVIP = VIP_Accounts.reduce((sum, x) => sum + x.scaledSales, 0);
+        const sumMID = MID_Accounts.reduce((sum, x) => sum + x.scaledSales, 0);
+        const sumLOW = LOW_Accounts.reduce((sum, x) => sum + x.scaledSales, 0);
+
+        const vipPct = totalSales > 0 ? (sumVIP / totalSales) * 100 : 0;
+        const midPct = totalSales > 0 ? (sumMID / totalSales) * 100 : 0;
+        const lowPct = totalSales > 0 ? (sumLOW / totalSales) * 100 : 0;
+
+        const tiersArr = [
+            { label: 'VIP Enterprise Segment (≥ KSh 1.0M)', sum: sumVIP, pct: vipPct, color: 'bg-emerald-500' },
+            { label: 'Mid-Market Segment (KSh 100K-1.0M)', sum: sumMID, pct: midPct, color: 'bg-blue-500' },
+            { label: 'Growth Incubator (< KSh 100K)', sum: sumLOW, pct: lowPct, color: 'bg-amber-500' }
+        ];
+
+        tiersArr.forEach(tier => {
+            miniContainer.insertAdjacentHTML('beforeend', `
+                <div class="space-y-1">
+                    <div class="flex justify-between text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        <span>${tier.label}</span>
+                        <span class="font-mono">${tier.pct.toFixed(1)}%</span>
+                    </div>
+                    <div class="w-full bg-slate-100 dark:bg-slate-800 h-2.5 rounded-full overflow-hidden">
+                        <div class="${tier.color} h-full transition-all duration-300" style="width: ${tier.pct}%"></div>
+                    </div>
+                    <p class="text-[10px] text-right text-slate-400 font-mono">${formatCurrency(tier.sum)} aggregate</p>
+                </div>
+            `);
+        });
+
+        // Update Concentration level classification label
+        const top1Ratio = dataset.length > 0 ? (Math.max(...dataset.map(x => x.scaledSales)) / totalSales) * 100 : 0;
+        const labelEl = document.getElementById('funnel-concentration-label');
+        if (top1Ratio > 25) {
+            labelEl.textContent = `High Reliance (${top1Ratio.toFixed(0)}% Single Source)`;
+            labelEl.className = "font-bold text-rose-500";
+        } else {
+            labelEl.textContent = "Healthy Distribution";
+            labelEl.className = "font-bold text-emerald-500";
+        }
+
+        // E. Top performance Accounts table list
+        const topAccounts = [...dataset].sort((a, b) => b.scaledSales - a.scaledSales).slice(0, 5);
+        const topContainer = document.getElementById('top-accounts-list');
+        topContainer.innerHTML = '';
+
+        topAccounts.forEach((item, index) => {
+            const share = item.walletShare * 100;
+            topContainer.insertAdjacentHTML('beforeend', `
+                <div class="flex items-center justify-between py-3">
+                    <div class="flex items-center space-x-3 truncate">
+                        <span class="font-mono font-bold text-xs bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 w-6 h-6 rounded-lg flex items-center justify-center">${index + 1}</span>
+                        <div class="truncate">
+                            <h5 class="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">${item.customer}</h5>
+                            <span class="text-[10px] font-semibold text-slate-400">June Funnel Tier</span>
+                        </div>
+                    </div>
+                    <div class="text-right shrink-0">
+                        <span class="text-xs font-bold font-mono text-emerald-600 dark:text-emerald-400">${formatCurrency(item.scaledSales)}</span>
+                        <p class="text-[9px] text-slate-400 font-mono">${share.toFixed(1)}% share</p>
+                    </div>
+                </div>
+            `);
+        });
+
+        // F. Market Long-Tail incubator view
+        const lowPerformers = [...dataset].sort((a, b) => b.scaledSales - a.scaledSales).filter(x => x.scaledSales < 100000);
+        const tailContainer = document.getElementById('tail-end-info-panel');
+        tailContainer.innerHTML = '';
+
+        if (lowPerformers.length === 0) {
+            tailContainer.innerHTML = `
+                <div class="text-center py-6 text-slate-400 text-xs">
+                    No customers operating in long-tail ranges (below KSh 100K).
+                </div>
+            `;
+        } else {
+            // Pick up to 4
+            lowPerformers.slice(0, 4).forEach(item => {
+                const percentage = item.walletShare * 100;
+                tailContainer.insertAdjacentHTML('beforeend', `
+                    <div class="bg-slate-50 dark:bg-slate-900/40 p-3 rounded-lg border border-slate-100 dark:border-slate-800 flex justify-between items-center">
+                        <div>
+                            <h5 class="text-xs font-bold text-slate-700 dark:text-slate-200">${item.customer}</h5>
+                            <span class="text-[9px] bg-amber-500/10 text-amber-500 px-1.5 py-0.5 rounded font-bold">${item.date} Record</span>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-xs font-bold font-mono text-slate-600 dark:text-slate-400">${formatCurrency(item.scaledSales)}</span>
+                            <div class="w-16 bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full mt-1 overflow-hidden">
+                                <div class="bg-blue-500 h-full" style="width: ${percentage * 5}%"></div>
+                            </div>
+                        </div>
+                    </div>
+                `);
+            });
+        }
+    }
+
+    // Chart.js Object Constructor
+    function renderPrimaryChartObject(filteredData) {
+        const isDark = document.documentElement.classList.contains('dark');
+        const gridColor = isDark ? '#1f2937' : '#f1f5f9';
+        const labelColor = isDark ? '#94a3b8' : '#64748b';
+
+        const chartCtx = document.getElementById('primary-sales-chart').getContext('2d');
+        if (funnelChartInstance) {
+            funnelChartInstance.destroy();
+        }
+
+        // Setup labels & values
+        const labels = filteredData.map(x => x.customer.length > 14 ? x.customer.substring(0, 14) + '...' : x.customer);
+        const salesValues = filteredData.map(x => x.scaledSales);
+        
+        // Match June customer bar colors from the original spreadsheet/bar chart
+        const colors = [
+            '#0284c7', '#ea580c', '#16a34a', '#0284c7', '#9333ea', 
+            '#2563eb', '#15803d', '#d97706', '#059669', '#0284c7', 
+            '#4f46e5', '#16a34a', '#2563eb', '#ea580c', '#15803d',
+            '#06b6d4', '#ec4899', '#f59e0b', '#0d9488'
+        ];
+
+        const pointColors = filteredData.map((_, i) => colors[i % colors.length]);
+
+        // Configurations of dynamic types
+        let typeConfig = 'bar';
+        let optionsConfig = {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    padding: 12,
+                    backgroundColor: isDark ? '#111827' : '#ffffff',
+                    titleColor: isDark ? '#ffffff' : '#111827',
+                    bodyColor: isDark ? '#94a3b8' : '#64748b',
+                    borderColor: isDark ? '#1f2937' : '#e2e8f0',
+                    borderWidth: 1,
+                    callbacks: {
+                        label: function(context) {
+                            return ` Sales: ${formatCurrency(context.raw)}`;
+                        }
+                    }
+                }
+            },
+            scales: {
+                y: {
+                    grid: { color: gridColor },
+                    ticks: { color: labelColor, font: { size: 10 } }
+                },
+                x: {
+                    grid: { display: false },
+                    ticks: { color: labelColor, font: { size: 9 }, maxRotation: 45, minRotation: 45 }
+                }
+            }
+        };
+
+        if (chartType === 'horizontal') {
+            typeConfig = 'bar';
+            optionsConfig.indexAxis = 'y';
+            optionsConfig.scales = {
+                x: {
+                    grid: { color: gridColor },
+                    ticks: { color: labelColor, font: { size: 10 } }
+                },
+                y: {
+                    grid: { display: false },
+                    ticks: { color: labelColor, font: { size: 9 } }
+                }
+            };
+        } else if (chartType === 'doughnut') {
+            typeConfig = 'doughnut';
+            optionsConfig = {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'right',
+                        labels: { color: labelColor, boxWidth: 12, font: { size: 9 } }
+                    }
+                }
+            };
+        }
+
+        // Active highlighted controls
+        ['bar', 'horizontal', 'doughnut'].forEach(c => {
+            const el = document.getElementById(`chart-toggle-${c}`);
+            if (el) {
+                if (chartType === c) {
+                    el.className = "p-1.5 bg-emerald-600 dark:bg-emerald-500 text-white rounded transition";
+                } else {
+                    el.className = "p-1.5 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 rounded transition";
+                }
+            }
+        });
+
+        // Initialize chart
+        funnelChartInstance = new Chart(chartCtx, {
+            type: typeConfig,
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'June Customer Funnel Sales',
+                    data: salesValues,
+                    backgroundColor: pointColors,
+                    borderRadius: chartType === 'doughnut' ? 0 : 4,
+                    borderWidth: isDark ? 2 : 1,
+                    borderColor: isDark ? '#111827' : '#ffffff'
+                }]
+            },
+            options: optionsConfig
+        });
+    }
+
+    // View 2 Renderer: SPREADSHEET LEDGER
+    function renderLedgerView(dataset, totalSales) {
+        // A. Search filter application
+        let filtered = dataset.filter(item => {
+            return item.customer.toLowerCase().includes(textSearchQuery) || 
+                   item.date.toLowerCase().includes(textSearchQuery);
+        });
+
+        // B. Apply Sort
+        filtered.sort((a, b) => {
+            let valA = a[sortKey];
+            let valB = b[sortKey];
+
+            if (typeof valA === 'string') {
+                return sortDirection === 'desc' ? valB.localeCompare(valA) : valA.localeCompare(valB);
+            } else {
+                return sortDirection === 'desc' ? valB - valA : valA - valB;
+            }
+        });
+
+        // C. Render table rows
+        const tbody = document.getElementById('ledger-table-rows');
+        tbody.innerHTML = '';
+
+        if (filtered.length === 0) {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="7" class="py-12 text-center text-slate-400">
+                        <i data-lucide="folder-search" class="w-8 h-8 mx-auto mb-2 opacity-50"></i>
+                        <p class="text-xs">No records correspond to the filtered inputs.</p>
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+
+        filtered.forEach((item, index) => {
+            const displayCumulative = (item.cumulativePct * 100).toFixed(0) + '%';
+            const displayShare = (item.walletShare * 100).toFixed(1) + '%';
+
+            // Highlight bar colors mirroring image_2921fc.png blue progress bars
+            const progressPct = item.walletShare * 100;
+
+            tbody.insertAdjacentHTML('beforeend', `
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/20 transition group">
+                    <td class="py-3 px-4 text-center font-mono text-slate-400">${index + 1}</td>
+                    <td class="py-3 px-4 font-mono text-slate-500 font-semibold">${item.date}</td>
+                    <td class="py-3 px-4 font-bold text-slate-800 dark:text-slate-200">
+                        <div class="truncate max-w-[240px]" title="${item.customer}">${item.customer}</div>
+                    </td>
+                    <td class="py-3 px-4 text-right font-mono font-bold text-slate-800 dark:text-slate-100">${formatCurrency(item.scaledSales)}</td>
+                    <td class="py-3 px-4 text-right font-mono font-semibold text-blue-500">
+                        <div class="flex items-center justify-end space-x-2">
+                            <span>${(item.cumulativePct).toFixed(2)}</span>
+                            <span class="text-[10px] text-slate-400">(${displayCumulative})</span>
+                        </div>
+                    </td>
+                    <td class="py-3 px-4 text-center">
+                        <div class="flex items-center justify-center space-x-2">
+                            <span class="font-mono text-[10px] w-10 text-right">${displayShare}</span>
+                            <div class="w-20 bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden shrink-0">
+                                <div class="bg-blue-500 h-full transition-all duration-300" style="width: ${progressPct * 3.5}%"></div>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="py-3 px-4 text-center">
+                        <div class="flex items-center justify-center space-x-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <button onclick="triggerEditCustomerModal(${item.id})" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-emerald-500 rounded transition" title="Modify record">
+                                <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button onclick="deleteCustomerEntry(${item.id})" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-rose-500 rounded transition" title="Remove customer">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `);
+        });
+
+        // D. Update Ledger Aggregators footer row
+        document.getElementById('ledger-total-accounts-count').textContent = `${filtered.length} Active Accounts`;
+        document.getElementById('ledger-total-sales-sum').textContent = formatCurrency(totalSales);
+    }
+
+    // View 3 Renderer: DISTRIBUTION ANALYTICS
+    function renderMetricsView(dataset, totalSales) {
+        // A. Segment distributions
+        const barsContainer = document.getElementById('distribution-progress-bars');
+        barsContainer.innerHTML = '';
+
+        // Sort Descending
+        const sorted = [...dataset].sort((a, b) => b.scaledSales - a.scaledSales);
+        sorted.forEach((item, idx) => {
+            const sharePct = totalSales > 0 ? (item.scaledSales / totalSales) * 100 : 0;
+            const cumPct = (item.cumulativePct * 100).toFixed(1) + '%';
+            
+            barsContainer.insertAdjacentHTML('beforeend', `
+                <div class="space-y-1 bg-slate-50 dark:bg-slate-900/20 p-3 rounded-lg border border-slate-100 dark:border-slate-800">
+                    <div class="flex justify-between items-center text-xs">
+                        <div class="flex items-center space-x-2 truncate">
+                            <span class="text-[9px] font-mono text-slate-400 bg-slate-200 dark:bg-slate-800 px-1 rounded">Rank ${idx + 1}</span>
+                            <span class="font-bold text-slate-700 dark:text-slate-300 truncate">${item.customer}</span>
+                        </div>
+                        <div class="font-mono text-right shrink-0">
+                            <span class="font-bold text-slate-800 dark:text-slate-100">${formatCurrency(item.scaledSales)}</span>
+                            <span class="text-[10px] text-slate-400 ml-1">(${sharePct.toFixed(1)}%)</span>
+                        </div>
+                    </div>
+                    <div class="w-full bg-slate-200 dark:bg-slate-800 h-2 rounded-full overflow-hidden relative">
+                        <div class="bg-emerald-500 h-full rounded-full transition-all duration-300" style="width: ${sharePct}%"></div>
+                    </div>
+                    <div class="flex justify-between text-[9px] text-slate-400 font-mono">
+                        <span>June wallet cumulative target line:</span>
+                        <span class="text-blue-500 font-bold">${cumPct} Cumulative</span>
+                    </div>
+                </div>
+            `);
+        });
+
+        // B. Segment aggregated statistics summaries
+        const VIP = dataset.filter(x => x.scaledSales >= 1000000);
+        const MID = dataset.filter(x => x.scaledSales >= 100000 && x.scaledSales < 1000000);
+        const LOW = dataset.filter(x => x.scaledSales < 100000);
+
+        const sumVIP = VIP.reduce((sum, x) => sum + x.scaledSales, 0);
+        const sumMID = MID.reduce((sum, x) => sum + x.scaledSales, 0);
+        const sumLOW = LOW.reduce((sum, x) => sum + x.scaledSales, 0);
+
+        const breakContainer = document.getElementById('tier-breakdown-cards');
+        breakContainer.innerHTML = '';
+
+        const breakdowns = [
+            { title: 'VIP Enterprise Tier (≥ KSh 1M)', count: VIP.length, total: sumVIP, color: 'border-emerald-500', pct: totalSales > 0 ? (sumVIP / totalSales)*100 : 0 },
+            { title: 'Mid-Market Segment (KSh 100K–1M)', count: MID.length, total: sumMID, color: 'border-blue-500', pct: totalSales > 0 ? (sumMID / totalSales)*100 : 0 },
+            { title: 'Long-Tail Segments (< KSh 100K)', count: LOW.length, total: sumLOW, color: 'border-amber-500', pct: totalSales > 0 ? (sumLOW / totalSales)*100 : 0 }
+        ];
+
+        breakdowns.forEach(item => {
+            breakContainer.insertAdjacentHTML('beforeend', `
+                <div class="bg-slate-50 dark:bg-slate-900/40 p-4 rounded-xl border-l-4 ${item.color} flex justify-between items-center shadow-sm">
+                    <div>
+                        <h5 class="text-xs font-bold text-slate-800 dark:text-slate-200">${item.title}</h5>
+                        <p class="text-[10px] text-slate-400 mt-1">${item.count} Customer Accounts Active</p>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-sm font-bold font-mono text-slate-800 dark:text-white">${formatCurrency(item.total)}</span>
+                        <p class="text-[10px] text-emerald-500 font-bold font-mono">${item.pct.toFixed(1)}% portfolio</p>
+                    </div>
+                </div>
+            `);
+        });
+    }
+
+    // View 4 Renderer: SIMULATION PLANNING SANDBOX
+    function renderSimulatorView(finalSalesSum, baselineSalesSum) {
+        document.getElementById('sim-outcome-revenue').textContent = formatCurrency(finalSalesSum);
+
+        // Average Calculation
+        const avg = salesData.length > 0 ? (finalSalesSum / salesData.length) : 0;
+        document.getElementById('sim-outcome-average').textContent = formatCurrency(avg);
+
+        // Delta feedback comparisons
+        const deltaEl = document.getElementById('sim-outcome-delta');
+        const diff = finalSalesSum - baselineSalesSum;
+
+        if (diff === 0) {
+            deltaEl.textContent = "Stable matching baseline June funnel figures";
+            deltaEl.className = "text-[10px] text-slate-400";
+        } else if (diff > 0) {
+            deltaEl.textContent = `+${formatCurrency(diff)} expansion surplus forecast`;
+            deltaEl.className = "text-[10px] text-emerald-500 font-bold";
+        } else {
+            deltaEl.textContent = `-${formatCurrency(Math.abs(diff))} budget contraction forecast`;
+            deltaEl.className = "text-[10px] text-rose-500 font-bold";
+        }
+
+        // Sim Level classification
+        const levelEl = document.getElementById('sim-outcome-level');
+        if (globalGrowthFactor > 30) {
+            levelEl.textContent = "Aggressive Expansion Outlook";
+            levelEl.className = "text-xs font-bold bg-emerald-500/10 text-emerald-500 px-2.5 py-0.5 rounded-full";
+        } else if (globalGrowthFactor < -20) {
+            levelEl.textContent = "High Risk Contraction Matrix";
+            levelEl.className = "text-xs font-bold bg-rose-500/10 text-rose-500 px-2.5 py-0.5 rounded-full";
+        } else {
+            levelEl.textContent = "Optimal Operating Baseline";
+            levelEl.className = "text-xs font-bold bg-blue-500/10 text-blue-500 px-2.5 py-0.5 rounded-full";
+        }
+    }
+
+    // Page initialization
+    window.onload = function () {
+        initThemeMode();
+        switchWorkspaceTab('dashboard');
+    }
+</script>
+</body>
+</html>

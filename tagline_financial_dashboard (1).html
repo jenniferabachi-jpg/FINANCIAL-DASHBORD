@@ -1,0 +1,1762 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tagline Projects - KSh Financial Dashboard</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0f7ff',
+                            100: '#e0effe',
+                            500: '#0284c7',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            900: '#1e3a8a',
+                        },
+                        darkBg: '#0f172a',
+                        darkCard: '#1e293b',
+                        darkBorder: '#334155'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        .dark .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #475569;
+        }
+        .animate-pulse-slow {
+            animation: pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: .7; }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-darkBg text-slate-900 dark:text-slate-100 font-sans h-full flex flex-col transition-colors duration-200">
+
+<script>
+    // Primary database configured in KSh
+    const ORIGINAL_PROJECTS = [
+        { id: 1, client: "TAGLINE PROJECTS", name: "WEM -AFRIGAS PANELS", value: 1360000.00, budgeted: 680000.00, expense: 706584.00 },
+        { id: 2, client: "TAGLINE PROJECTS", name: "WEM- WALL CHART", value: 1631480.00, budgeted: 815740.00, expense: 736624.00 },
+        { id: 3, client: "TAGLINE PROJECTS", name: "WEM - VIVO PREMIUM", value: 1225214.25, budgeted: 612607.13, expense: 524994.00 },
+        { id: 4, client: "TAGLINE PROJECTS", name: "BRISK- MULTICHOICE FIFA", value: 292000.00, budgeted: 146000.00, expense: 147980.00 },
+        { id: 5, client: "TAGLINE PROJECTS", name: "BRISK-COCACOLA", value: 170000.00, budgeted: 85000.00, expense: 123678.00 },
+        { id: 6, client: "TAGLINE PROJECTS", name: "LUMARI-DANSER AVEC LE SOLEIL", value: 164600.00, budgeted: 82300.00, expense: 48300.00 },
+        { id: 7, client: "TAGLINE PROJECTS", name: "AFRICA ADVANCE- KISS KIDS TRUCK", value: 81400.00, budgeted: 40700.00, expense: 96107.00 },
+        { id: 8, client: "TAGLINE PROJECTS", name: "EXTRAVIS- HONDA SIGNAGES", value: 98000.00, budgeted: 49000.00, expense: 40700.00 },
+        { id: 9, client: "TAGLINE PROJECTS", name: "EXP-TUSKER WORLD CUP", value: 1850000.00, budgeted: 925000.00, expense: 298903.00 },
+        { id: 10, client: "TAGLINE PROJECTS", name: "SMOLLAN-MASTERCARD", value: 2096480.00, budgeted: 1048240.00, expense: 649383.00 },
+        { id: 11, client: "TAGLINE PROJECTS", name: "SMOLLAN-SAFARICOM", value: 30000.00, budgeted: 15000.00, expense: 61400.00 },
+        { id: 12, client: "TAGLINE PROJECTS", name: "EXP-SAFARICOM", value: 320000.00, budgeted: 160000.00, expense: 12200.00 },
+        { id: 13, client: "TAGLINE PROJECTS", name: "GAME CHANGER- COOP BOOTH", value: 600000.00, budgeted: 300000.00, expense: 203632.00 },
+        { id: 14, client: "TAGLINE PROJECTS", name: "HILLALIUM TRUCK BRANDING", value: 81400.00, budgeted: 40700.00, expense: 16121.00 },
+        { id: 15, client: "TAGLINE PROJECTS", name: "GOLDEN MARKETING", value: 40000.00, budgeted: 20000.00, expense: 16788.00 },
+        { id: 16, client: "TAGLINE PROJECTS", name: "GOODLIFE SIGNAGES", value: 139400.00, budgeted: 69700.00, expense: 54502.00 },
+        { id: 17, client: "TAGLINE PROJECTS", name: "MANDAZI POWER", value: 109800.00, budgeted: 54900.00, expense: 56165.00 },
+        { id: 18, client: "TAGLINE PROJECTS", name: "WEM TRUCK BRANDING", value: 1360000.00, budgeted: 680000.00, expense: 27000.00 }
+    ];
+
+    // Load state from local storage or defaults
+    let projects = JSON.parse(localStorage.getItem('dashboard_projects_ksh')) || [...ORIGINAL_PROJECTS];
+    let activeTab = 'overview';
+    let filterQuery = '';
+    let categoryFilter = 'ALL';
+    let sortColumn = 'value';
+    let sortAsc = false;
+    let editingProjectId = null;
+
+    // Simulation variables
+    let simulationExpenseMultiplier = 100;
+    let simulationBudgetMultiplier = 100;
+
+    // Custom non-blocking confirm dialog callback storage
+    let customConfirmCallback = null;
+
+    // Kenyan Shilling currency format helper
+    function formatCurrency(val) {
+        if (val === null || val === undefined) return "KSh 0.00";
+        const sign = val < 0 ? "-" : "";
+        const absVal = Math.abs(val);
+        return sign + "KSh " + absVal.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function formatPercent(val) {
+        if (val === null || val === undefined) return "0.00%";
+        return val.toFixed(2) + "%";
+    }
+
+    function saveState() {
+        localStorage.setItem('dashboard_projects_ksh', JSON.stringify(projects));
+    }
+
+    function openCustomConfirm(message, callback) {
+        document.getElementById('confirm-text').textContent = message;
+        customConfirmCallback = callback;
+        
+        const confirmModal = document.getElementById('custom-confirm-modal');
+        confirmModal.classList.remove('hidden');
+        setTimeout(() => {
+            confirmModal.classList.remove('opacity-0');
+            confirmModal.querySelector('.transform').classList.remove('scale-95');
+        }, 10);
+    }
+
+    function closeCustomConfirm(approved) {
+        const confirmModal = document.getElementById('custom-confirm-modal');
+        confirmModal.classList.add('opacity-0');
+        confirmModal.querySelector('.transform').classList.add('scale-95');
+        setTimeout(() => {
+            confirmModal.classList.add('hidden');
+            if (approved && customConfirmCallback) {
+                customConfirmCallback();
+            }
+            customConfirmCallback = null;
+        }, 200);
+    }
+
+    function resetState() {
+        openCustomConfirm(
+            "Are you sure you want to restore the dashboard back to the exact Kenyan Shilling spreadsheet base figures?", 
+            function() {
+                projects = JSON.parse(JSON.stringify(ORIGINAL_PROJECTS));
+                simulationExpenseMultiplier = 100;
+                simulationBudgetMultiplier = 100;
+                const expenseSlider = document.getElementById('sim-expense-slider');
+                const budgetSlider = document.getElementById('sim-budget-slider');
+                if (expenseSlider) expenseSlider.value = 100;
+                if (budgetSlider) budgetSlider.value = 100;
+                saveState();
+                renderAll();
+            }
+        );
+    }
+</script>
+
+<!-- App Shell Layout -->
+<div class="flex h-full overflow-hidden">
+    <!-- Left Sidebar -->
+    <aside class="w-72 bg-slate-900 text-slate-300 flex flex-col border-r border-slate-800 shrink-0 z-10">
+        <!-- Brand Header -->
+        <div class="p-6 border-b border-slate-800 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="bg-brand-600 text-white p-2.5 rounded-xl shadow-lg shadow-brand-500/20">
+                    <i data-lucide="bar-chart-3" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="font-extrabold text-white text-lg tracking-tight leading-none">TAGLINE</h1>
+                    <span class="text-[10px] uppercase font-bold tracking-widest text-emerald-400">KSh Ledger Hub</span>
+                </div>
+            </div>
+            <button onclick="toggleTheme()" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition" title="Toggle Theme">
+                <i data-lucide="sun" id="theme-icon-sun" class="w-4 h-4 hidden"></i>
+                <i data-lucide="moon" id="theme-icon-moon" class="w-4 h-4"></i>
+            </button>
+        </div>
+
+        <!-- Navigation -->
+        <nav class="flex-1 px-4 py-6 space-y-1.5 overflow-y-auto custom-scrollbar">
+            <span class="px-3 text-[10px] font-bold text-slate-500 uppercase tracking-widest block mb-2">Portfolio View</span>
+            
+            <button onclick="switchTab('overview')" id="nav-overview" class="w-full flex items-center space-x-3 px-3.5 py-3 rounded-xl font-medium transition text-left group">
+                <i data-lucide="layout-dashboard" class="w-5 h-5 group-hover:scale-110 transition duration-150"></i>
+                <span>Executive Overview</span>
+            </button>
+
+            <button onclick="switchTab('ledger')" id="nav-ledger" class="w-full flex items-center space-x-3 px-3.5 py-3 rounded-xl font-medium transition text-left group">
+                <i data-lucide="table" class="w-5 h-5 group-hover:scale-110 transition duration-150"></i>
+                <span class="flex-1">KSh Ledger Sheet</span>
+                <span class="bg-brand-500/20 text-brand-400 text-xs px-2 py-0.5 rounded-full font-bold font-mono" id="project-count-badge">0</span>
+            </button>
+
+            <button onclick="switchTab('analytics')" id="nav-analytics" class="w-full flex items-center space-x-3 px-3.5 py-3 rounded-xl font-medium transition text-left group">
+                <i data-lucide="pie-chart" class="w-5 h-5 group-hover:scale-110 transition duration-150"></i>
+                <span>Analytics Studio</span>
+            </button>
+
+            <div class="pt-6 my-4 border-t border-slate-800"></div>
+            <span class="px-3 text-[10px] font-bold text-slate-500 uppercase tracking-widest block mb-2">Simulations</span>
+
+            <button onclick="switchTab('forecaster')" id="nav-forecaster" class="w-full flex items-center space-x-3 px-3.5 py-3 rounded-xl font-medium transition text-left group">
+                <i data-lucide="sliders" class="w-5 h-5 group-hover:scale-110 transition duration-150"></i>
+                <span>What-If Simulator (KSh)</span>
+            </button>
+
+            <button onclick="resetState()" class="w-full flex items-center space-x-3 px-3.5 py-3 text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 rounded-xl font-medium transition text-left mt-8">
+                <i data-lucide="rotate-ccw" class="w-5 h-5"></i>
+                <span>Reset to Baseline</span>
+            </button>
+        </nav>
+
+        <!-- Sidebar Footer -->
+        <div class="p-5 border-t border-slate-800 bg-slate-950/40 text-center">
+            <p class="text-[11px] text-slate-500">Tagline Projects Corp. • Portfolio Suite</p>
+            <p class="text-[9px] font-mono text-emerald-500 mt-1 flex items-center justify-center space-x-1">
+                <span class="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-ping"></span>
+                <span>Active KSh Ledger Sync</span>
+            </p>
+        </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 flex flex-col overflow-hidden min-w-0">
+        <!-- Top Toolbar -->
+        <header class="h-20 bg-white dark:bg-darkCard border-b border-slate-200 dark:border-darkBorder flex items-center justify-between px-8 shrink-0 transition-colors">
+            <div class="flex items-center space-x-4">
+                <h2 class="text-xl font-bold tracking-tight text-slate-800 dark:text-white" id="workspace-title">Executive Dashboard</h2>
+                <span class="hidden md:inline-flex bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 px-3 py-1 rounded-full text-xs font-semibold items-center">
+                    <i data-lucide="file-text" class="w-3.5 h-3.5 mr-1.5"></i>
+                    Reference Localized: Kenyan Shilling (KSh)
+                </span>
+            </div>
+
+            <!-- Global Action Controls & Search -->
+            <div class="flex items-center space-x-4">
+                <div class="relative max-w-xs hidden sm:block">
+                    <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                        <i data-lucide="search" class="w-4 h-4"></i>
+                    </span>
+                    <input type="text" id="global-search-input" oninput="handleSearch(this.value)" placeholder="Search projects..." class="w-64 pl-9 pr-4 py-2 text-sm bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-brand-500 rounded-xl outline-none text-slate-700 dark:text-slate-200 placeholder-slate-400 transition">
+                </div>
+
+                <button onclick="openAddModal()" class="bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm px-4 py-2.5 rounded-xl shadow-lg shadow-brand-500/20 flex items-center space-x-2 transition transform active:scale-95">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span class="hidden md:inline">Add Project</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Content Scroll Area -->
+        <div class="flex-1 overflow-y-auto p-8 custom-scrollbar">
+
+            <!-- KPI Statistics Banner -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-8" id="kpi-container">
+                <!-- KPI 1: Project Value -->
+                <div class="bg-white dark:bg-darkCard p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-darkBorder relative overflow-hidden transition-all duration-200 hover:shadow-md">
+                    <div class="flex justify-between items-start mb-4">
+                        <span class="text-xs font-bold text-slate-400 uppercase tracking-widest">Total Valuation</span>
+                        <div class="p-2 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-500 rounded-xl">
+                            <i data-lucide="coins" class="w-5 h-5"></i>
+                        </div>
+                    </div>
+                    <div class="space-y-1">
+                        <h3 class="text-xl font-bold font-mono tracking-tight text-slate-800 dark:text-white" id="kpi-total-value">KSh 0.00</h3>
+                        <p class="text-xs text-slate-400">Overall KSh project values</p>
+                    </div>
+                    <div class="absolute bottom-0 left-0 right-0 h-1.5 bg-indigo-500"></div>
+                </div>
+
+                <!-- KPI 2: Budgeted Limit -->
+                <div class="bg-white dark:bg-darkCard p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-darkBorder relative overflow-hidden transition-all duration-200 hover:shadow-md">
+                    <div class="flex justify-between items-start mb-4">
+                        <span class="text-xs font-bold text-slate-400 uppercase tracking-widest">Budgeted Limit</span>
+                        <div class="p-2 bg-amber-50 dark:bg-amber-950/40 text-amber-500 rounded-xl">
+                            <i data-lucide="wallet" class="w-5 h-5"></i>
+                        </div>
+                    </div>
+                    <div class="space-y-1">
+                        <h3 class="text-xl font-bold font-mono tracking-tight text-slate-800 dark:text-white" id="kpi-total-budgeted">KSh 0.00</h3>
+                        <p class="text-xs text-slate-400" id="kpi-budget-percent">Avg. 50.00% of Value</p>
+                    </div>
+                    <div class="absolute bottom-0 left-0 right-0 h-1.5 bg-amber-500"></div>
+                </div>
+
+                <!-- KPI 3: Actual Expenses -->
+                <div class="bg-white dark:bg-darkCard p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-darkBorder relative overflow-hidden transition-all duration-200 hover:shadow-md">
+                    <div class="flex justify-between items-start mb-4">
+                        <span class="text-xs font-bold text-slate-400 uppercase tracking-widest">Expenses</span>
+                        <div class="p-2 bg-rose-50 dark:bg-rose-950/40 text-rose-500 rounded-xl">
+                            <i data-lucide="credit-card" class="w-5 h-5"></i>
+                        </div>
+                    </div>
+                    <div class="space-y-1">
+                        <h3 class="text-xl font-bold font-mono tracking-tight text-slate-800 dark:text-white" id="kpi-total-expenses">KSh 0.00</h3>
+                        <p class="text-xs text-rose-500" id="kpi-expense-burn-rate">Burn: 0.0% of limit</p>
+                    </div>
+                    <div class="absolute bottom-0 left-0 right-0 h-1.5 bg-rose-500"></div>
+                </div>
+
+                <!-- KPI 4: Variance -->
+                <div class="bg-white dark:bg-darkCard p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-darkBorder relative overflow-hidden transition-all duration-200 hover:shadow-md">
+                    <div class="flex justify-between items-start mb-4">
+                        <span class="text-xs font-bold text-slate-400 uppercase tracking-widest">KSh Variance</span>
+                        <div class="p-2 bg-teal-50 dark:bg-teal-950/40 text-teal-500 rounded-xl" id="kpi-variance-icon-bg">
+                            <i data-lucide="trending-up" class="w-5 h-5"></i>
+                        </div>
+                    </div>
+                    <div class="space-y-1">
+                        <h3 class="text-xl font-bold font-mono tracking-tight text-emerald-500 dark:text-emerald-400" id="kpi-total-variance">KSh 0.00</h3>
+                        <p class="text-xs text-slate-400">Total operational savings</p>
+                    </div>
+                    <div class="absolute bottom-0 left-0 right-0 h-1.5 bg-teal-500" id="kpi-variance-indicator-bar"></div>
+                </div>
+
+                <!-- KPI 5: Net Profit -->
+                <div class="bg-white dark:bg-darkCard p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-darkBorder relative overflow-hidden transition-all duration-200 hover:shadow-md">
+                    <div class="flex justify-between items-start mb-4">
+                        <span class="text-xs font-bold text-slate-400 uppercase tracking-widest font-sans">Net Profit</span>
+                        <div class="p-2 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-500 rounded-xl">
+                            <i data-lucide="banknote" class="w-5 h-5"></i>
+                        </div>
+                    </div>
+                    <div class="space-y-1">
+                        <h3 class="text-xl font-bold font-mono tracking-tight text-emerald-600 dark:text-emerald-400" id="kpi-total-profit">KSh 0.00</h3>
+                        <p class="text-xs text-emerald-500 font-semibold animate-pulse-slow" id="kpi-profit-margin">Margin: 0.00%</p>
+                    </div>
+                    <div class="absolute bottom-0 left-0 right-0 h-1.5 bg-emerald-500"></div>
+                </div>
+            </div>
+
+            <!-- TAB CONTENT CONTAINER -->
+            <!-- 1. TAB: EXECUTIVE OVERVIEW -->
+            <div id="tab-overview-pane" class="space-y-8">
+                <!-- Highlight Cards -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                    <!-- Top Contracts Chart -->
+                    <div class="bg-white dark:bg-darkCard p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-darkBorder lg:col-span-2">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between mb-6">
+                            <div>
+                                <h4 class="font-bold text-slate-800 dark:text-white text-lg">Top High-Valued KSh Contracts</h4>
+                                <p class="text-xs text-slate-400">Evaluating contract size, budget margins, and live expenses</p>
+                            </div>
+                            <div class="flex space-x-2 mt-3 sm:mt-0">
+                                <span class="inline-flex items-center space-x-1.5 text-xs bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-md text-slate-500">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
+                                    <span>Contract Size</span>
+                                </span>
+                                <span class="inline-flex items-center space-x-1.5 text-xs bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-md text-slate-500">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                                    <span>Expenses</span>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="h-80 relative">
+                            <canvas id="overview-chart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Risk Signal Console -->
+                    <div class="bg-white dark:bg-darkCard p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-darkBorder flex flex-col justify-between">
+                        <div>
+                            <h4 class="font-bold text-slate-800 dark:text-white text-lg mb-1">Portfolio Risk Watch (KSh)</h4>
+                            <p class="text-xs text-slate-400 mb-4">Critical system indicators based on budget variance metrics</p>
+                            
+                            <div class="space-y-3 max-h-64 overflow-y-auto custom-scrollbar pr-1" id="alerts-container">
+                                <!-- Populated dynamically -->
+                            </div>
+                        </div>
+
+                        <div class="mt-4 pt-4 border-t border-slate-100 dark:border-darkBorder">
+                            <div class="flex justify-between text-xs font-semibold text-slate-500 mb-2">
+                                <span>Risk Control Rating:</span>
+                                <span class="text-emerald-500" id="portfolio-risk-percentage">Highly Efficient</span>
+                            </div>
+                            <div class="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
+                                <div class="bg-gradient-to-r from-emerald-400 to-amber-400 h-full w-[85%]" id="portfolio-risk-progressbar"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Secondary Charts Block -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                    <!-- Variance donut chart -->
+                    <div class="bg-white dark:bg-darkCard p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-darkBorder">
+                        <h4 class="font-bold text-slate-800 dark:text-white text-md mb-2">Budget Variance Metrics</h4>
+                        <p class="text-xs text-slate-400 mb-4">Distribution of projects operating under vs. over allocated budget</p>
+                        <div class="h-56 relative flex items-center justify-center">
+                            <canvas id="variance-donut-chart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Client Polar Distribution -->
+                    <div class="bg-white dark:bg-darkCard p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-darkBorder">
+                        <h4 class="font-bold text-slate-800 dark:text-white text-md mb-2">Client KSh Portfolios</h4>
+                        <p class="text-xs text-slate-400 mb-4">Consolidated evaluation weight divided by parent accounts</p>
+                        <div class="h-56 relative flex items-center justify-center">
+                            <canvas id="client-polar-chart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- High Profit Champions -->
+                    <div class="bg-white dark:bg-darkCard p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-darkBorder flex flex-col justify-between">
+                        <div>
+                            <h4 class="font-bold text-slate-800 dark:text-white text-md mb-2">Profit Margin Leaders</h4>
+                            <p class="text-xs text-slate-400 mb-4">Highly optimal projects setting the regional baseline</p>
+                            <div class="space-y-3" id="margin-leaders-container">
+                                <!-- Populated dynamically -->
+                            </div>
+                        </div>
+                        <button onclick="switchTab('analytics')" class="w-full text-center text-xs font-bold text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300 mt-4 block">
+                            Explore Detailed Analytics Suite &rarr;
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. TAB: SPREADSHEET LEDGER -->
+            <div id="tab-ledger-pane" class="space-y-6 hidden">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white dark:bg-darkCard p-5 rounded-2xl border border-slate-200 dark:border-darkBorder shadow-sm">
+                    <!-- Quick Pill Selection -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-400 mr-2">Quick Filter:</span>
+                        <div class="flex flex-wrap gap-1.5" id="client-filter-pills">
+                            <!-- Populated with clients dynamically -->
+                        </div>
+                    </div>
+                    
+                    <!-- Search + Reset -->
+                    <div class="flex flex-wrap items-center gap-3">
+                        <div class="relative w-full sm:w-60">
+                            <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                                <i data-lucide="filter" class="w-3.5 h-3.5"></i>
+                            </span>
+                            <input type="text" id="ledger-search-input" oninput="handleSearch(this.value)" placeholder="Filter project ledger..." class="w-full pl-9 pr-4 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-darkBorder focus:border-brand-500 rounded-xl outline-none text-slate-700 dark:text-slate-200 transition">
+                        </div>
+                        <button onclick="resetState()" class="border border-slate-200 dark:border-darkBorder hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold text-xs px-3.5 py-2 rounded-xl flex items-center space-x-1.5 transition">
+                            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                            <span>Reset Sheet</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Ledger Grid Table -->
+                <div class="bg-white dark:bg-darkCard rounded-2xl border border-slate-200 dark:border-darkBorder shadow-sm overflow-hidden flex flex-col">
+                    <div class="overflow-x-auto custom-scrollbar">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-800 text-white border-b border-slate-700 font-semibold text-xs tracking-wider uppercase font-mono">
+                                    <th class="py-4 px-4 whitespace-nowrap text-slate-300">Client Block (C)</th>
+                                    <th class="py-4 px-4 whitespace-nowrap text-slate-300 cursor-pointer hover:bg-slate-700 transition" onclick="toggleSort('name')">
+                                        <div class="flex items-center space-x-1.5">
+                                            <span>Project Name</span>
+                                            <i data-lucide="chevrons-up-down" class="w-3 h-3 text-slate-400"></i>
+                                        </div>
+                                    </th>
+                                    <th class="py-4 px-4 whitespace-nowrap text-slate-300 cursor-pointer hover:bg-slate-700 transition text-right" onclick="toggleSort('value')">
+                                        <div class="flex items-center justify-end space-x-1.5">
+                                            <span>Project Value (KSh)</span>
+                                            <i data-lucide="chevrons-up-down" class="w-3 h-3 text-slate-400"></i>
+                                        </div>
+                                    </th>
+                                    <th class="py-4 px-4 whitespace-nowrap text-slate-300 cursor-pointer hover:bg-slate-700 transition text-right" onclick="toggleSort('budgeted')">
+                                        <div class="flex items-center justify-end space-x-1.5">
+                                            <span>Budgeted (KSh)</span>
+                                            <i data-lucide="chevrons-up-down" class="w-3 h-3 text-slate-400"></i>
+                                        </div>
+                                    </th>
+                                    <th class="py-4 px-4 whitespace-nowrap text-slate-300 cursor-pointer hover:bg-slate-700 transition text-right" onclick="toggleSort('expense')">
+                                        <div class="flex items-center justify-end space-x-1.5">
+                                            <span>Actual Expense (KSh)</span>
+                                            <i data-lucide="chevrons-up-down" class="w-3 h-3 text-slate-400"></i>
+                                        </div>
+                                    </th>
+                                    <th class="py-4 px-4 whitespace-nowrap text-slate-300 cursor-pointer hover:bg-slate-700 transition text-right" onclick="toggleSort('variance')">
+                                        <div class="flex items-center justify-end space-x-1.5">
+                                            <span>Variance (KSh)</span>
+                                            <i data-lucide="chevrons-up-down" class="w-3 h-3 text-slate-400"></i>
+                                        </div>
+                                    </th>
+                                    <th class="py-4 px-4 whitespace-nowrap text-slate-300 cursor-pointer hover:bg-slate-700 transition text-right" onclick="toggleSort('profit')">
+                                        <div class="flex items-center justify-end space-x-1.5">
+                                            <span>Profit (KSh)</span>
+                                            <i data-lucide="chevrons-up-down" class="w-3 h-3 text-slate-400"></i>
+                                        </div>
+                                    </th>
+                                    <th class="py-4 px-4 whitespace-nowrap text-slate-300 cursor-pointer hover:bg-slate-700 transition text-right" onclick="toggleSort('percentProfit')">
+                                        <div class="flex items-center justify-end space-x-1.5">
+                                            <span>% Margin</span>
+                                            <i data-lucide="chevrons-up-down" class="w-3 h-3 text-slate-400"></i>
+                                        </div>
+                                    </th>
+                                    <th class="py-4 px-4 text-center text-slate-300">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 dark:divide-darkBorder text-sm" id="ledger-table-body">
+                                <!-- Generated dynamically -->
+                            </tbody>
+                            <tfoot>
+                                <tr class="bg-slate-100 dark:bg-slate-900/60 font-bold text-sm border-t-2 border-slate-300 dark:border-darkBorder">
+                                    <td class="py-4 px-4 text-slate-500 dark:text-slate-400">TOTALS</td>
+                                    <td class="py-4 px-4" id="ledger-total-count">0 Projects</td>
+                                    <td class="py-4 px-4 text-right font-mono" id="ledger-total-value">KSh 0.00</td>
+                                    <td class="py-4 px-4 text-right font-mono" id="ledger-total-budgeted">KSh 0.00</td>
+                                    <td class="py-4 px-4 text-right font-mono" id="ledger-total-expense">KSh 0.00</td>
+                                    <td class="py-4 px-4 text-right font-mono" id="ledger-total-variance">KSh 0.00</td>
+                                    <td class="py-4 px-4 text-right font-mono" id="ledger-total-profit">KSh 0.00</td>
+                                    <td class="py-4 px-4 text-right font-mono text-emerald-500" id="ledger-total-pct">0.00%</td>
+                                    <td class="py-4 px-4"></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. TAB: ANALYTICS STUDIO -->
+            <div id="tab-analytics-pane" class="space-y-8 hidden">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <!-- Scatter Map -->
+                    <div class="bg-white dark:bg-darkCard p-6 rounded-2xl border border-slate-200 dark:border-darkBorder shadow-sm">
+                        <h4 class="font-bold text-slate-800 dark:text-white text-lg">Financial Performance Map</h4>
+                        <p class="text-xs text-slate-400 mb-6">Positioning individual contracts based on scale and actual return efficiency (KSh)</p>
+                        <div class="h-80 relative">
+                            <canvas id="performance-scatter-chart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Column Variance Control Chart -->
+                    <div class="bg-white dark:bg-darkCard p-6 rounded-2xl border border-slate-200 dark:border-darkBorder shadow-sm">
+                        <h4 class="font-bold text-slate-800 dark:text-white text-lg">Budget Control & Variance Breakdown</h4>
+                        <p class="text-xs text-slate-400 mb-6">Deviation mapping (Green displays savings, Red displays critical budget over-burn)</p>
+                        <div class="h-80 relative">
+                            <canvas id="variance-waterfall-chart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Client Aggregations Card Grid -->
+                <div class="bg-white dark:bg-darkCard p-6 rounded-2xl border border-slate-200 dark:border-darkBorder shadow-sm">
+                    <div class="flex items-center justify-between mb-6">
+                        <div>
+                            <h4 class="font-bold text-slate-800 dark:text-white text-lg">Client Divisions Consolidation (KSh)</h4>
+                            <p class="text-xs text-slate-400">Summed financials aggregated by parent client classifications</p>
+                        </div>
+                        <div class="bg-brand-500/10 text-brand-600 dark:text-brand-400 px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center">
+                            <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 mr-1.5"></i>
+                            Aggregated Ledger
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6" id="client-summary-cards-container">
+                        <!-- Instantiated Dynamically -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. TAB: INTERACTIVE SIMULATOR (WHAT-IF) -->
+            <div id="tab-forecaster-pane" class="space-y-8 hidden">
+                <div class="bg-white dark:bg-darkCard p-8 rounded-2xl border border-slate-200 dark:border-darkBorder shadow-sm">
+                    <div class="max-w-3xl mb-8">
+                        <h3 class="text-2xl font-bold text-slate-800 dark:text-white flex items-center gap-2">
+                            <span class="bg-amber-500/10 text-amber-500 p-2 rounded-xl inline-block"><i data-lucide="sliders" class="w-6 h-6"></i></span>
+                            Real-Time KSh Financial What-If Simulator
+                        </h3>
+                        <p class="text-slate-500 dark:text-slate-400 text-sm mt-3 leading-relaxed">
+                            Simulate high-impact micro/macro-economic variations (e.g. inflation surge, currency valuation updates, resource optimization, scope change) on the current portfolio. Adjust multipliers to witness real-time forecast impacts in KSh.
+                        </p>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 border-t border-slate-100 dark:border-darkBorder pt-8">
+                        <!-- Multiplier Sliders -->
+                        <div class="space-y-8">
+                            <!-- Expense Simulator -->
+                            <div class="space-y-3">
+                                <div class="flex justify-between items-center">
+                                    <label class="text-sm font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                                        <i data-lucide="trending-up" class="w-4 h-4 text-rose-500"></i>
+                                        Inflation / Local Expense Modifier
+                                    </label>
+                                    <span class="text-xs font-mono font-bold bg-rose-50 dark:bg-rose-950/40 text-rose-600 px-2.5 py-1 rounded-lg" id="sim-expense-pct-text">100% (Baseline)</span>
+                                </div>
+                                <input type="range" id="sim-expense-slider" min="50" max="200" value="100" oninput="handleSimulationChange()" class="w-full h-2 bg-slate-200 dark:bg-slate-800 rounded-lg appearance-none cursor-pointer accent-rose-500">
+                                <div class="flex justify-between text-[11px] text-slate-400">
+                                    <span>50% (High Optimization)</span>
+                                    <span>100% (Normal Baseline)</span>
+                                    <span>200% (Severe Inflation)</span>
+                                </div>
+                            </div>
+
+                            <!-- Budget Limit Simulator -->
+                            <div class="space-y-3">
+                                <div class="flex justify-between items-center">
+                                    <label class="text-sm font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                                        <i data-lucide="wallet" class="w-4 h-4 text-amber-500"></i>
+                                        Budget Allowance Adjustment
+                                    </label>
+                                    <span class="text-xs font-mono font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-600 px-2.5 py-1 rounded-lg" id="sim-budget-pct-text">100% (Baseline)</span>
+                                </div>
+                                <input type="range" id="sim-budget-slider" min="50" max="150" value="100" oninput="handleSimulationChange()" class="w-full h-2 bg-slate-200 dark:bg-slate-800 rounded-lg appearance-none cursor-pointer accent-amber-500">
+                                <div class="flex justify-between text-[11px] text-slate-400">
+                                    <span>50% Funding Cut</span>
+                                    <span>100% (Normal Baseline)</span>
+                                    <span>150% Budget Expansion</span>
+                                </div>
+                            </div>
+
+                            <div class="bg-blue-50 dark:bg-brand-900/10 border border-blue-100 dark:border-brand-900/30 rounded-xl p-4 flex items-start gap-3">
+                                <i data-lucide="info" class="w-5 h-5 text-blue-500 shrink-0 mt-0.5"></i>
+                                <p class="text-xs text-blue-600 dark:text-brand-400 leading-relaxed">
+                                    <strong>How formulas adjust:</strong> Simulated Expense replaces local costs with <code class="font-mono bg-blue-100 dark:bg-brand-900/30 px-1 rounded">Cost * Factor</code>. Simulated Variance updates to <code class="font-mono bg-blue-100 dark:bg-brand-900/30 px-1 rounded">Sim Budget - Sim Cost</code>. Simulated Net Profit is <code class="font-mono bg-blue-100 dark:bg-brand-900/30 px-1 rounded">Contract Value - Sim Cost</code>.
+                                </p>
+                            </div>
+                        </div>
+
+                        <!-- Simulated Outlook Outputs -->
+                        <div class="bg-slate-50 dark:bg-slate-900/50 rounded-2xl p-6 border border-slate-100 dark:border-darkBorder flex flex-col justify-between">
+                            <div class="space-y-6">
+                                <h4 class="text-xs font-bold text-slate-400 uppercase tracking-widest">Simulated Outlook Outcomes</h4>
+                                
+                                <div class="space-y-4">
+                                    <!-- Net Profit Result -->
+                                    <div class="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-3">
+                                        <span class="text-sm font-semibold text-slate-600 dark:text-slate-400">Simulated Profit:</span>
+                                        <div class="text-right">
+                                            <span class="text-lg font-bold font-mono text-slate-800 dark:text-white" id="sim-outcome-profit">KSh 0.00</span>
+                                            <div class="text-[10px] text-slate-400" id="sim-outcome-profit-delta">No deviation</div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Overall Margin Result -->
+                                    <div class="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-3">
+                                        <span class="text-sm font-semibold text-slate-600 dark:text-slate-400">Simulated Margin:</span>
+                                        <div class="text-right">
+                                            <span class="text-lg font-bold font-mono text-emerald-500" id="sim-outcome-margin">0.00%</span>
+                                        </div>
+                                    </div>
+
+                                    <!-- Total Variance Result -->
+                                    <div class="flex justify-between items-center pb-1">
+                                        <span class="text-sm font-semibold text-slate-600 dark:text-slate-400">Variance Surplus:</span>
+                                        <div class="text-right">
+                                            <span class="text-lg font-bold font-mono" id="sim-outcome-variance">KSh 0.00</span>
+                                            <div class="text-[10px] text-slate-400" id="sim-outcome-variance-status">Over Budget Count: 0</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <button onclick="resetState()" class="mt-8 w-full py-3 bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl font-bold text-xs transition">
+                                Reset to Base Financial Plan
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+</div>
+
+<!-- MODAL: ADD / EDIT PROJECT FORM -->
+<div id="project-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 hidden opacity-0 transition-opacity duration-200">
+    <div class="bg-white dark:bg-darkCard w-full max-w-lg rounded-3xl shadow-2xl border border-slate-200 dark:border-darkBorder overflow-hidden transform scale-95 transition-transform duration-200">
+        <!-- Header -->
+        <div class="px-6 py-5 border-b border-slate-100 dark:border-darkBorder bg-slate-50 dark:bg-slate-900/40 flex justify-between items-center">
+            <h3 id="modal-title" class="font-bold text-slate-800 dark:text-white text-lg">Add New KSh Project</h3>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-white transition">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+        </div>
+
+        <!-- Body / Form Fields -->
+        <form id="project-form" onsubmit="handleFormSubmit(event)" class="p-6 space-y-4">
+            <input type="hidden" id="form-project-id">
+
+            <!-- Client block -->
+            <div>
+                <label class="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-1.5">Client Identifier Block</label>
+                <div class="relative">
+                    <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                        <i data-lucide="building" class="w-4 h-4"></i>
+                    </span>
+                    <input type="text" id="form-client" required value="TAGLINE PROJECTS" class="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-darkBorder rounded-xl outline-none focus:border-brand-500 text-slate-800 dark:text-slate-200">
+                </div>
+            </div>
+
+            <!-- Project Name -->
+            <div>
+                <label class="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-1.5">Project Name</label>
+                <div class="relative">
+                    <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                        <i data-lucide="tag" class="w-4 h-4"></i>
+                    </span>
+                    <input type="text" id="form-name" required placeholder="e.g. WEM - BRAND NEW BRANDING" class="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-darkBorder rounded-xl outline-none focus:border-brand-500 text-slate-800 dark:text-slate-200">
+                </div>
+                <p class="text-[10px] text-slate-400 mt-1">To cluster accounts automatically, prepend names with client code followed by hyphens (e.g. BRISK-, SMOLLAN-).</p>
+            </div>
+
+            <!-- Numeric Inputs in KSh -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <!-- Value -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-1.5">Contract Value (KSh)</label>
+                    <input type="number" id="form-value" required step="0.01" min="0" placeholder="0.00" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-darkBorder rounded-xl outline-none focus:border-brand-500 text-slate-800 dark:text-slate-200 font-mono">
+                </div>
+                <!-- Budgeted -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-1.5">Budgeted Limit (KSh)</label>
+                    <input type="number" id="form-budgeted" required step="0.01" min="0" placeholder="0.00" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-darkBorder rounded-xl outline-none focus:border-brand-500 text-slate-800 dark:text-slate-200 font-mono">
+                </div>
+                <!-- Expenses -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-1.5">Expenses (KSh)</label>
+                    <input type="number" id="form-expense" required step="0.01" min="0" placeholder="0.00" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-darkBorder rounded-xl outline-none focus:border-brand-500 text-slate-800 dark:text-slate-200 font-mono">
+                </div>
+            </div>
+
+            <!-- Calculated preview fields inside Form -->
+            <div class="bg-slate-50 dark:bg-slate-900/40 p-4 rounded-2xl border border-slate-100 dark:border-darkBorder grid grid-cols-3 gap-2 text-center">
+                <div>
+                    <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-widest">Est. Variance</span>
+                    <span class="text-xs font-bold font-mono text-slate-600 dark:text-slate-300" id="form-preview-variance">KSh 0.00</span>
+                </div>
+                <div>
+                    <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-widest">Est. Profit</span>
+                    <span class="text-xs font-bold font-mono text-slate-600 dark:text-slate-300" id="form-preview-profit">KSh 0.00</span>
+                </div>
+                <div>
+                    <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-widest">Est. % Margin</span>
+                    <span class="text-xs font-bold font-mono text-slate-600 dark:text-slate-300" id="form-preview-margin">0.00%</span>
+                </div>
+            </div>
+
+            <!-- Footer Buttons -->
+            <div class="pt-4 border-t border-slate-100 dark:border-darkBorder flex justify-end space-x-3">
+                <button type="button" onclick="closeModal()" class="px-5 py-2.5 rounded-xl border border-slate-200 dark:border-darkBorder text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold transition">
+                    Cancel
+                </button>
+                <button type="submit" class="bg-brand-600 hover:bg-brand-700 text-white px-6 py-2.5 rounded-xl shadow-lg shadow-brand-500/20 text-xs font-bold transition flex items-center space-x-1.5">
+                    <i data-lucide="check" class="w-4 h-4"></i>
+                    <span id="form-submit-text">Create Project</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL: THE CUSTOM DIALOG (REPLACES PROMPT / CONFIRM / ALERT ACTIONS) -->
+<div id="custom-confirm-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 hidden opacity-0 transition-opacity duration-200">
+    <div class="bg-white dark:bg-darkCard w-full max-w-md rounded-2xl shadow-xl border border-slate-200 dark:border-darkBorder overflow-hidden transform scale-95 transition-transform duration-200 p-6 space-y-4">
+        <div class="flex items-center space-x-3 text-amber-500">
+            <i data-lucide="alert-triangle" class="w-6 h-6 shrink-0"></i>
+            <h4 class="font-bold text-slate-900 dark:text-white text-md">Verification Requested</h4>
+        </div>
+        <p id="confirm-text" class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">Are you absolutely sure you want to perform this operation?</p>
+        <div class="flex justify-end space-x-2 pt-2">
+            <button onclick="closeCustomConfirm(false)" class="px-4 py-2 border border-slate-200 dark:border-darkBorder hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-400 transition">
+                No, Cancel
+            </button>
+            <button onclick="closeCustomConfirm(true)" class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-bold transition shadow-md">
+                Yes, Proceed
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Global references to Chart.js instances
+    let overviewChart = null;
+    let varianceDonutChart = null;
+    let clientPolarChart = null;
+    let scatterChart = null;
+    let waterfallChart = null;
+
+    // Theme Management
+    function initTheme() {
+        if (localStorage.getItem('theme') === 'light') {
+            document.documentElement.classList.remove('dark');
+            document.getElementById('theme-icon-sun').classList.add('hidden');
+            document.getElementById('theme-icon-moon').classList.remove('hidden');
+        } else {
+            document.documentElement.classList.add('dark');
+            document.getElementById('theme-icon-sun').classList.remove('hidden');
+            document.getElementById('theme-icon-moon').classList.add('hidden');
+        }
+    }
+
+    function toggleTheme() {
+        if (document.documentElement.classList.contains('dark')) {
+            document.documentElement.classList.remove('dark');
+            localStorage.setItem('theme', 'light');
+            document.getElementById('theme-icon-sun').classList.add('hidden');
+            document.getElementById('theme-icon-moon').classList.remove('hidden');
+        } else {
+            document.documentElement.classList.add('dark');
+            localStorage.setItem('theme', 'dark');
+            document.getElementById('theme-icon-sun').classList.remove('hidden');
+            document.getElementById('theme-icon-moon').classList.add('hidden');
+        }
+        renderAll();
+    }
+
+    // Tab switcher
+    function switchTab(tabId) {
+        activeTab = tabId;
+        
+        // Hide panels
+        document.getElementById('tab-overview-pane').classList.add('hidden');
+        document.getElementById('tab-ledger-pane').classList.add('hidden');
+        document.getElementById('tab-analytics-pane').classList.add('hidden');
+        document.getElementById('tab-forecaster-pane').classList.add('hidden');
+
+        // Reset styling
+        ['overview', 'ledger', 'analytics', 'forecaster'].forEach(id => {
+            const el = document.getElementById(`nav-${id}`);
+            if (el) {
+                el.classList.remove('bg-brand-600', 'text-white', 'shadow-lg', 'shadow-brand-500/20');
+                el.classList.add('text-slate-400', 'hover:bg-slate-800/40', 'hover:text-white');
+            }
+        });
+
+        // Show panel
+        document.getElementById(`tab-${tabId}-pane`).classList.remove('hidden');
+        
+        // Highlight side nav
+        const activeNav = document.getElementById(`nav-${tabId}`);
+        if (activeNav) {
+            activeNav.classList.remove('text-slate-400', 'hover:bg-slate-800/40', 'hover:text-white');
+            activeNav.classList.add('bg-brand-600', 'text-white', 'shadow-lg', 'shadow-brand-500/20');
+        }
+
+        // Set Title
+        const titleMap = {
+            'overview': 'Executive Overview (KSh)',
+            'ledger': 'Ledger Database Control (KSh)',
+            'analytics': 'Consolidated Analytics Studio',
+            'forecaster': 'What-If Forecast Simulator'
+        };
+        document.getElementById('workspace-title').textContent = titleMap[tabId] || 'Dashboard';
+
+        renderAll();
+    }
+
+    // Modal Control functions
+    function openAddModal() {
+        document.getElementById('modal-title').textContent = "Add KSh Portfolio Project";
+        document.getElementById('form-project-id').value = "";
+        document.getElementById('form-client').value = "TAGLINE PROJECTS";
+        document.getElementById('form-name').value = "";
+        document.getElementById('form-value').value = "";
+        document.getElementById('form-budgeted').value = "";
+        document.getElementById('form-expense').value = "";
+        document.getElementById('form-submit-text').textContent = "Create Project";
+        
+        const modal = document.getElementById('project-modal');
+        modal.classList.remove('hidden');
+        setTimeout(() => {
+            modal.classList.remove('opacity-0');
+            modal.querySelector('.transform').classList.remove('scale-95');
+        }, 10);
+    }
+
+    function openEditModal(projectId) {
+        const proj = projects.find(p => p.id === projectId);
+        if (!proj) return;
+
+        document.getElementById('modal-title').textContent = "Modify Parameters (KSh)";
+        document.getElementById('form-project-id').value = proj.id;
+        document.getElementById('form-client').value = proj.client;
+        document.getElementById('form-name').value = proj.name;
+        document.getElementById('form-value').value = proj.value;
+        document.getElementById('form-budgeted').value = proj.budgeted;
+        document.getElementById('form-expense').value = proj.expense;
+        document.getElementById('form-submit-text').textContent = "Save Changes";
+
+        const modal = document.getElementById('project-modal');
+        modal.classList.remove('hidden');
+        setTimeout(() => {
+            modal.classList.remove('opacity-0');
+            modal.querySelector('.transform').classList.remove('scale-95');
+        }, 10);
+        updateFormCalculatedPreviews();
+    }
+
+    function closeModal() {
+        const modal = document.getElementById('project-modal');
+        modal.classList.add('opacity-0');
+        modal.querySelector('.transform').classList.add('scale-95');
+        setTimeout(() => {
+            modal.classList.add('hidden');
+        }, 200);
+    }
+
+    // Dynamic calculations within the entry form
+    function updateFormCalculatedPreviews() {
+        const val = parseFloat(document.getElementById('form-value').value) || 0;
+        const bud = parseFloat(document.getElementById('form-budgeted').value) || 0;
+        const exp = parseFloat(document.getElementById('form-expense').value) || 0;
+
+        const variance = bud - exp;
+        const profit = val - exp;
+        const pctProfit = val > 0 ? (profit / val) * 100 : 0;
+
+        document.getElementById('form-preview-variance').textContent = formatCurrency(variance);
+        document.getElementById('form-preview-profit').textContent = formatCurrency(profit);
+        document.getElementById('form-preview-margin').textContent = formatPercent(pctProfit);
+
+        const varianceEl = document.getElementById('form-preview-variance');
+        if (variance < 0) {
+            varianceEl.className = "text-xs font-bold font-mono text-rose-500";
+        } else {
+            varianceEl.className = "text-xs font-bold font-mono text-emerald-500";
+        }
+
+        const profitEl = document.getElementById('form-preview-profit');
+        if (profit < 0) {
+            profitEl.className = "text-xs font-bold font-mono text-rose-500";
+        } else {
+            profitEl.className = "text-xs font-bold font-mono text-emerald-500";
+        }
+    }
+
+    ['form-value', 'form-budgeted', 'form-expense'].forEach(id => {
+        document.getElementById(id).addEventListener('input', updateFormCalculatedPreviews);
+    });
+
+    // Save and Create Form action handler
+    function handleFormSubmit(event) {
+        event.preventDefault();
+
+        const idVal = document.getElementById('form-project-id').value;
+        const clientVal = document.getElementById('form-client').value.trim();
+        const nameVal = document.getElementById('form-name').value.trim();
+        const valueNum = parseFloat(document.getElementById('form-value').value) || 0;
+        const budgetedNum = parseFloat(document.getElementById('form-budgeted').value) || 0;
+        const expenseNum = parseFloat(document.getElementById('form-expense').value) || 0;
+
+        if (idVal) {
+            const idx = projects.findIndex(p => p.id === parseInt(idVal));
+            if (idx > -1) {
+                projects[idx] = {
+                    id: parseInt(idVal),
+                    client: clientVal,
+                    name: nameVal,
+                    value: valueNum,
+                    budgeted: budgetedNum,
+                    expense: expenseNum
+                };
+            }
+        } else {
+            const newId = projects.length > 0 ? Math.max(...projects.map(p => p.id)) + 1 : 1;
+            projects.push({
+                id: newId,
+                client: clientVal,
+                name: nameVal,
+                value: valueNum,
+                budgeted: budgetedNum,
+                expense: expenseNum
+            });
+        }
+
+        saveState();
+        closeModal();
+        renderAll();
+    }
+
+    function deleteProject(projectId) {
+        const proj = projects.find(p => p.id === projectId);
+        if (!proj) return;
+
+        openCustomConfirm(
+            `Are you sure you want to delete project "${proj.name}" from the active database?`, 
+            function() {
+                projects = projects.filter(p => p.id !== projectId);
+                saveState();
+                renderAll();
+            }
+        );
+    }
+
+    function getClientPrefix(projName) {
+        if (!projName) return 'OTHER';
+        const parts = projName.split('-');
+        if (parts.length > 1) {
+            const prefix = parts[0].trim().toUpperCase();
+            if (prefix.length <= 15) return prefix;
+        }
+        return 'OTHER';
+    }
+
+    // Calculations Engine
+    function calculateTotals() {
+        let totalValue = 0;
+        let totalBudgeted = 0;
+        let totalExpense = 0;
+        let totalVariance = 0;
+        let totalProfit = 0;
+
+        let projectsOverBudget = 0;
+        let projectsUnderBudget = 0;
+
+        projects.forEach(p => {
+            const finalExpense = p.expense * (simulationExpenseMultiplier / 100);
+            const finalBudget = p.budgeted * (simulationBudgetMultiplier / 100);
+            const finalVariance = finalBudget - finalExpense;
+            const finalProfit = p.value - finalExpense;
+
+            totalValue += p.value;
+            totalBudgeted += finalBudget;
+            totalExpense += finalExpense;
+            totalVariance += finalVariance;
+            totalProfit += finalProfit;
+
+            if (finalVariance < 0) {
+                projectsOverBudget++;
+            } else {
+                projectsUnderBudget++;
+            }
+        });
+
+        const overallProfitPct = totalValue > 0 ? (totalProfit / totalValue) * 100 : 0;
+        const burnRate = totalBudgeted > 0 ? (totalExpense / totalBudgeted) * 100 : 0;
+
+        return {
+            totalValue,
+            totalBudgeted,
+            totalExpense,
+            totalVariance,
+            totalProfit,
+            overallProfitPct,
+            burnRate,
+            projectsOverBudget,
+            projectsUnderBudget
+        };
+    }
+
+    function toggleSort(col) {
+        if (sortColumn === col) {
+            sortAsc = !sortAsc;
+        } else {
+            sortColumn = col;
+            sortAsc = true;
+        }
+        renderAll();
+    }
+
+    function handleSearch(q) {
+        filterQuery = q.toLowerCase();
+        const globInput = document.getElementById('global-search-input');
+        const ledInput = document.getElementById('ledger-search-input');
+        if (globInput) globInput.value = q;
+        if (ledInput) ledInput.value = q;
+        renderAll();
+    }
+
+    function setCategoryFilter(cat) {
+        categoryFilter = cat;
+        renderAll();
+    }
+
+    function handleSimulationChange() {
+        simulationExpenseMultiplier = parseFloat(document.getElementById('sim-expense-slider').value) || 100;
+        simulationBudgetMultiplier = parseFloat(document.getElementById('sim-budget-slider').value) || 100;
+
+        document.getElementById('sim-expense-pct-text').textContent = `${simulationExpenseMultiplier}%` + (simulationExpenseMultiplier === 100 ? ' (Baseline)' : '');
+        document.getElementById('sim-budget-pct-text').textContent = `${simulationBudgetMultiplier}%` + (simulationBudgetMultiplier === 100 ? ' (Baseline)' : '');
+
+        renderAll();
+    }
+
+    function renderAll() {
+        const totals = calculateTotals();
+
+        const countBadge = document.getElementById('project-count-badge');
+        if (countBadge) countBadge.textContent = projects.length;
+
+        // Render Cards
+        renderKPIs(totals);
+
+        // Render Tabs
+        if (activeTab === 'overview') {
+            renderOverviewTab(totals);
+        } else if (activeTab === 'ledger') {
+            renderLedgerTab(totals);
+        } else if (activeTab === 'analytics') {
+            renderAnalyticsTab(totals);
+        } else if (activeTab === 'forecaster') {
+            renderForecasterTab(totals);
+        }
+
+        lucide.createIcons();
+    }
+
+    function renderKPIs(totals) {
+        document.getElementById('kpi-total-value').textContent = formatCurrency(totals.totalValue);
+        document.getElementById('kpi-total-budgeted').textContent = formatCurrency(totals.totalBudgeted);
+        
+        const budgetPctOfVal = totals.totalValue > 0 ? (totals.totalBudgeted / totals.totalValue) * 100 : 0;
+        document.getElementById('kpi-budget-percent').textContent = `Avg. ${budgetPctOfVal.toFixed(1)}% of value`;
+
+        document.getElementById('kpi-total-expenses').textContent = formatCurrency(totals.totalExpense);
+        document.getElementById('kpi-expense-burn-rate').textContent = `Burn rate: ${totals.burnRate.toFixed(1)}% of limit`;
+
+        const varEl = document.getElementById('kpi-total-variance');
+        const varIconBg = document.getElementById('kpi-variance-icon-bg');
+        const varBar = document.getElementById('kpi-variance-indicator-bar');
+
+        varEl.textContent = formatCurrency(totals.totalVariance);
+
+        if (totals.totalVariance < 0) {
+            varEl.className = "text-xl font-bold font-mono tracking-tight text-rose-500";
+            if (varIconBg) varIconBg.className = "p-2 bg-rose-50 dark:bg-rose-950/40 text-rose-500 rounded-xl";
+            if (varBar) varBar.className = "absolute bottom-0 left-0 right-0 h-1.5 bg-rose-500";
+        } else {
+            varEl.className = "text-xl font-bold font-mono tracking-tight text-emerald-500 dark:text-emerald-400";
+            if (varIconBg) varIconBg.className = "p-2 bg-teal-50 dark:bg-teal-950/40 text-teal-500 rounded-xl";
+            if (varBar) varBar.className = "absolute bottom-0 left-0 right-0 h-1.5 bg-teal-500";
+        }
+
+        document.getElementById('kpi-total-profit').textContent = formatCurrency(totals.totalProfit);
+        document.getElementById('kpi-profit-margin').textContent = `Margin: ${formatPercent(totals.overallProfitPct)}`;
+    }
+
+    function renderOverviewTab(totals) {
+        const sortedDesc = [...projects].sort((a, b) => b.value - a.value).slice(0, 10);
+        const labels = sortedDesc.map(p => p.name.length > 18 ? p.name.substring(0, 18) + '...' : p.name);
+        const values = sortedDesc.map(p => p.value);
+        const expenses = sortedDesc.map(p => p.expense * (simulationExpenseMultiplier / 100));
+
+        if (overviewChart) overviewChart.destroy();
+        const ctx = document.getElementById('overview-chart').getContext('2d');
+        const isDark = document.documentElement.classList.contains('dark');
+        
+        overviewChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [
+                    {
+                        label: 'Contract Size (KSh)',
+                        data: values,
+                        backgroundColor: '#3b82f6',
+                        borderRadius: 6,
+                    },
+                    {
+                        label: 'Expenses (KSh)',
+                        data: expenses,
+                        backgroundColor: '#f43f5e',
+                        borderRadius: 6,
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        padding: 12,
+                        backgroundColor: isDark ? '#1e293b' : '#ffffff',
+                        titleColor: isDark ? '#ffffff' : '#1e293b',
+                        bodyColor: isDark ? '#cbd5e1' : '#475569',
+                        borderColor: isDark ? '#475569' : '#e2e8f0',
+                        borderWidth: 1,
+                        callbacks: {
+                            label: function(context) {
+                                return context.dataset.label + ": " + formatCurrency(context.raw);
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        ticks: { 
+                            color: isDark ? '#94a3b8' : '#64748b', 
+                            font: { size: 10 },
+                            callback: function(val) {
+                                return val >= 1000000 ? (val/1000000).toFixed(1) + 'M KSh' : (val/1000).toFixed(0) + 'K KSh';
+                            }
+                        },
+                        grid: { color: isDark ? '#334155' : '#f1f5f9' }
+                    },
+                    x: {
+                        ticks: { color: isDark ? '#94a3b8' : '#64748b', font: { size: 10 } },
+                        grid: { display: false }
+                    }
+                }
+            }
+        });
+
+        // Budget Status Donut
+        if (varianceDonutChart) varianceDonutChart.destroy();
+        const donutCtx = document.getElementById('variance-donut-chart').getContext('2d');
+        varianceDonutChart = new Chart(donutCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Under Budget Savings', 'Over Budget Breach'],
+                datasets: [{
+                    data: [totals.projectsUnderBudget, totals.projectsOverBudget],
+                    backgroundColor: ['#10b981', '#ef4444'],
+                    borderWidth: isDark ? 3 : 1,
+                    borderColor: isDark ? '#1e293b' : '#ffffff',
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: { color: isDark ? '#94a3b8' : '#64748b', boxWidth: 12 }
+                    }
+                },
+                cutout: '70%'
+            }
+        });
+
+        // Client Division Polar
+        const clientShares = {};
+        projects.forEach(p => {
+            const prefix = getClientPrefix(p.name);
+            clientShares[prefix] = (clientShares[prefix] || 0) + p.value;
+        });
+        const clientLabels = Object.keys(clientShares);
+        const clientData = Object.values(clientShares);
+
+        if (clientPolarChart) clientPolarChart.destroy();
+        const polarCtx = document.getElementById('client-polar-chart').getContext('2d');
+        clientPolarChart = new Chart(polarCtx, {
+            type: 'polarArea',
+            data: {
+                labels: clientLabels,
+                datasets: [{
+                    data: clientData,
+                    backgroundColor: [
+                        '#6366f1', '#3b82f6', '#06b6d4', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#64748b'
+                    ],
+                    borderWidth: isDark ? 2 : 1,
+                    borderColor: isDark ? '#1e293b' : '#ffffff',
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    r: {
+                        ticks: { display: false },
+                        grid: { color: isDark ? '#334155' : '#f1f5f9' }
+                    }
+                },
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: { color: isDark ? '#94a3b8' : '#64748b', boxWidth: 8, font: { size: 9 } }
+                    }
+                }
+            }
+        });
+
+        // Critical alerts list updates
+        const alertsContainer = document.getElementById('alerts-container');
+        alertsContainer.innerHTML = '';
+        
+        let riskScore = 100;
+        let activeWarningsCount = 0;
+
+        projects.forEach(p => {
+            const simulatedExp = p.expense * (simulationExpenseMultiplier / 100);
+            const simulatedBud = p.budgeted * (simulationBudgetMultiplier / 100);
+            const simVar = simulatedBud - simulatedExp;
+            const simProf = p.value - simulatedExp;
+            const simMargin = p.value > 0 ? (simProf / p.value) * 100 : 0;
+
+            if (simVar < 0) {
+                activeWarningsCount++;
+                riskScore -= 5;
+                const deficit = Math.abs(simVar);
+                alertsContainer.insertAdjacentHTML('beforeend', `
+                    <div class="flex items-start space-x-3 bg-rose-50 dark:bg-rose-950/20 border border-rose-100 dark:border-rose-900/30 p-3 rounded-xl">
+                        <i data-lucide="alert-triangle" class="w-5 h-5 text-rose-500 shrink-0 mt-0.5"></i>
+                        <div>
+                            <h5 class="text-xs font-bold text-rose-900 dark:text-rose-400">Over-Budget: ${p.name}</h5>
+                            <p class="text-[10px] text-rose-700/80 dark:text-rose-400/70 mt-0.5">Deficit breached by <span class="font-bold">${formatCurrency(deficit)}</span></p>
+                        </div>
+                    </div>
+                `);
+            }
+
+            if (simProf < 0) {
+                activeWarningsCount++;
+                riskScore -= 10;
+                alertsContainer.insertAdjacentHTML('beforeend', `
+                    <div class="flex items-start space-x-3 bg-amber-50 dark:bg-red-950/20 border border-amber-100 dark:border-red-900/30 p-3 rounded-xl">
+                        <i data-lucide="shield-alert" class="w-5 h-5 text-amber-500 shrink-0 mt-0.5"></i>
+                        <div>
+                            <h5 class="text-xs font-bold text-amber-900 dark:text-red-400">Negative Returns!</h5>
+                            <p class="text-[10px] text-amber-700/80 dark:text-red-400/70 mt-0.5">${p.name} is unprofitable. Margin: <span class="font-bold">${simMargin.toFixed(1)}%</span></p>
+                        </div>
+                    </div>
+                `);
+            }
+        });
+
+        if (activeWarningsCount === 0) {
+            alertsContainer.innerHTML = `
+                <div class="flex flex-col items-center justify-center text-center py-10 text-slate-400">
+                    <div class="bg-emerald-100 dark:bg-emerald-950/40 text-emerald-500 p-3 rounded-full mb-3">
+                        <i data-lucide="shield-check" class="w-8 h-8"></i>
+                    </div>
+                    <h5 class="text-sm font-bold text-slate-800 dark:text-slate-200">System Flawless</h5>
+                    <p class="text-[11px] text-slate-400 max-w-xs mt-1">All local contracts operate within allocated budgets and record profitable margins.</p>
+                </div>
+            `;
+        }
+
+        riskScore = Math.max(10, Math.min(100, riskScore));
+        const scoreLabel = document.getElementById('portfolio-risk-percentage');
+        const progressBar = document.getElementById('portfolio-risk-progressbar');
+        
+        if (riskScore > 85) {
+            scoreLabel.textContent = "Minimal Risk (" + riskScore + "%)";
+            scoreLabel.className = "text-emerald-500 font-bold";
+            progressBar.className = "bg-gradient-to-r from-emerald-500 to-teal-400 h-full transition-all duration-300";
+        } else if (riskScore > 60) {
+            scoreLabel.textContent = "Moderate Concern (" + riskScore + "%)";
+            scoreLabel.className = "text-amber-500 font-bold";
+            progressBar.className = "bg-gradient-to-r from-amber-400 to-amber-500 h-full transition-all duration-300";
+        } else {
+            scoreLabel.textContent = "High Vulnerability (" + riskScore + "%)";
+            scoreLabel.className = "text-rose-500 font-bold";
+            progressBar.className = "bg-gradient-to-r from-rose-500 to-orange-400 h-full transition-all duration-300";
+        }
+        progressBar.style.width = `${riskScore}%`;
+
+        // Leaders list
+        const highMargins = [...projects].sort((a, b) => {
+            const bSimExp = b.expense * (simulationExpenseMultiplier / 100);
+            const bPct = b.value > 0 ? ((b.value - bSimExp) / b.value) * 100 : 0;
+            const aSimExp = a.expense * (simulationExpenseMultiplier / 100);
+            const aPct = a.value > 0 ? ((a.value - aSimExp) / a.value) * 100 : 0;
+            return bPct - aPct;
+        }).slice(0, 4);
+
+        const leadersContainer = document.getElementById('margin-leaders-container');
+        leadersContainer.innerHTML = '';
+        highMargins.forEach(p => {
+            const simExp = p.expense * (simulationExpenseMultiplier / 100);
+            const profit = p.value - simExp;
+            const pct = p.value > 0 ? (profit / p.value) * 100 : 0;
+
+            leadersContainer.insertAdjacentHTML('beforeend', `
+                <div class="flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                    <div class="truncate max-w-[150px]">
+                        <h5 class="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">${p.name}</h5>
+                        <p class="text-[10px] text-slate-400 truncate">${getClientPrefix(p.name)} Division</p>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-xs font-bold text-emerald-500 font-mono">${pct.toFixed(2)}%</span>
+                        <p class="text-[9px] text-slate-400 font-mono">${formatCurrency(profit)}</p>
+                    </div>
+                </div>
+            `);
+        });
+    }
+
+    function renderLedgerTab(totals) {
+        const prefixesSet = new Set();
+        projects.forEach(p => prefixesSet.add(getClientPrefix(p.name)));
+        const prefixes = Array.from(prefixesSet).sort();
+
+        const pillsContainer = document.getElementById('client-filter-pills');
+        pillsContainer.innerHTML = `
+            <button onclick="setCategoryFilter('ALL')" class="px-2.5 py-1 text-[11px] font-bold rounded-lg transition ${categoryFilter === 'ALL' ? 'bg-slate-800 text-white dark:bg-white dark:text-slate-900 shadow-sm' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200' }">
+                ALL (${projects.length})
+            </button>
+        `;
+
+        prefixes.forEach(prefix => {
+            const count = projects.filter(p => getClientPrefix(p.name) === prefix).length;
+            pillsContainer.insertAdjacentHTML('beforeend', `
+                <button onclick="setCategoryFilter('${prefix}')" class="px-2.5 py-1 text-[11px] font-bold rounded-lg transition ${categoryFilter === prefix ? 'bg-slate-800 text-white dark:bg-white dark:text-slate-900 shadow-sm' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200' }">
+                    ${prefix} (${count})
+                </button>
+            `);
+        });
+
+        let filtered = projects.filter(p => {
+            const matchesCategory = categoryFilter === 'ALL' || getClientPrefix(p.name) === categoryFilter;
+            const matchesQuery = p.name.toLowerCase().includes(filterQuery) || 
+                                 p.client.toLowerCase().includes(filterQuery) ||
+                                 getClientPrefix(p.name).toLowerCase().includes(filterQuery);
+            return matchesCategory && matchesQuery;
+        });
+
+        filtered.sort((a, b) => {
+            const aSimExp = a.expense * (simulationExpenseMultiplier / 100);
+            const aSimBud = a.budgeted * (simulationBudgetMultiplier / 100);
+            const bSimExp = b.expense * (simulationExpenseMultiplier / 100);
+            const bSimBud = b.budgeted * (simulationBudgetMultiplier / 100);
+
+            const aVal = {
+                name: a.name,
+                value: a.value,
+                budgeted: aSimBud,
+                expense: aSimExp,
+                variance: aSimBud - aSimExp,
+                profit: a.value - aSimExp,
+                percentProfit: a.value > 0 ? ((a.value - aSimExp) / a.value) * 100 : 0
+            };
+            const bVal = {
+                name: b.name,
+                value: b.value,
+                budgeted: bSimBud,
+                expense: bSimExp,
+                variance: bSimBud - bSimExp,
+                profit: b.value - bSimExp,
+                percentProfit: b.value > 0 ? ((b.value - bSimExp) / b.value) * 100 : 0
+            };
+
+            if (typeof aVal[sortColumn] === 'string') {
+                return sortAsc ? aVal[sortColumn].localeCompare(bVal[sortColumn]) : bVal[sortColumn].localeCompare(aVal[sortColumn]);
+            } else {
+                return sortAsc ? aVal[sortColumn] - bVal[sortColumn] : bVal[sortColumn] - aVal[sortColumn];
+            }
+        });
+
+        const tbody = document.getElementById('ledger-table-body');
+        tbody.innerHTML = '';
+
+        if (filtered.length === 0) {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="9" class="py-12 text-center text-slate-400">
+                        <i data-lucide="inbox" class="w-8 h-8 mx-auto mb-2.5"></i>
+                        <span class="text-xs font-semibold">No active projects matching selected criteria.</span>
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+
+        filtered.forEach(p => {
+            const simulatedExp = p.expense * (simulationExpenseMultiplier / 100);
+            const simulatedBud = p.budgeted * (simulationBudgetMultiplier / 100);
+            const variance = simulatedBud - simulatedExp;
+            const profit = p.value - simulatedExp;
+            const percentProfit = p.value > 0 ? (profit / p.value) * 100 : 0;
+
+            const varianceClass = variance < 0 
+                ? "bg-rose-100 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 font-bold" 
+                : "bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-bold";
+
+            const expenseClass = variance < 0
+                ? "bg-rose-50 dark:bg-rose-950/20 text-rose-600 dark:text-rose-400"
+                : "bg-emerald-50 dark:bg-emerald-950/20 text-emerald-600 dark:text-emerald-400";
+
+            const profitClass = profit < 0 
+                ? "text-rose-600 dark:text-rose-400 font-semibold" 
+                : "text-slate-800 dark:text-slate-200";
+
+            const profitPctClass = percentProfit < 0
+                ? "text-rose-600 dark:text-rose-400 font-semibold"
+                : "text-slate-700 dark:text-slate-300";
+
+            tbody.insertAdjacentHTML('beforeend', `
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition group">
+                    <td class="py-3 px-4 font-bold text-slate-400 dark:text-slate-500 font-mono text-xs">${p.client}</td>
+                    <td class="py-3 px-4 font-semibold text-slate-700 dark:text-slate-200">
+                        <div class="truncate max-w-[200px]" title="${p.name}">${p.name}</div>
+                    </td>
+                    <td class="py-3 px-4 text-right font-mono font-medium text-slate-700 dark:text-slate-300">${p.value.toLocaleString('en-KE', {minimumFractionDigits: 2})}</td>
+                    <td class="py-3 px-4 text-right font-mono text-slate-500 dark:text-slate-400">${p.budgeted.toLocaleString('en-KE', {minimumFractionDigits: 2})}</td>
+                    <td class="py-3 px-4 text-right font-mono ${expenseClass}">${simulatedExp.toLocaleString('en-KE', {minimumFractionDigits: 2})}</td>
+                    <td class="py-3 px-4 text-right font-mono ${varianceClass}">${variance.toLocaleString('en-KE', {minimumFractionDigits: 2})}</td>
+                    <td class="py-3 px-4 text-right font-mono ${profitClass}">${profit.toLocaleString('en-KE', {minimumFractionDigits: 2})}</td>
+                    <td class="py-3 px-4 text-right font-mono ${profitPctClass}">${percentProfit.toFixed(2)}%</td>
+                    <td class="py-3 px-4 text-center">
+                        <div class="flex items-center justify-center space-x-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <button onclick="openEditModal(${p.id})" class="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-blue-500 rounded-lg transition" title="Edit Parameters">
+                                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button onclick="deleteProject(${p.id})" class="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-rose-500 rounded-lg transition" title="Remove Record">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `);
+        });
+
+        let sumValue = 0;
+        let sumBudgeted = 0;
+        let sumExpense = 0;
+        let sumVariance = 0;
+        let sumProfit = 0;
+
+        filtered.forEach(p => {
+            const exp = p.expense * (simulationExpenseMultiplier / 100);
+            const bud = p.budgeted * (simulationBudgetMultiplier / 100);
+            sumValue += p.value;
+            sumBudgeted += bud;
+            sumExpense += exp;
+            sumVariance += (bud - exp);
+            sumProfit += (p.value - exp);
+        });
+
+        const avgPct = sumValue > 0 ? (sumProfit / sumValue) * 100 : 0;
+
+        document.getElementById('ledger-total-count').textContent = `${filtered.length} Projects`;
+        document.getElementById('ledger-total-value').textContent = formatCurrency(sumValue);
+        document.getElementById('ledger-total-budgeted').textContent = formatCurrency(sumBudgeted);
+        document.getElementById('ledger-total-expense').textContent = formatCurrency(sumExpense);
+        
+        const sumVarEl = document.getElementById('ledger-total-variance');
+        sumVarEl.textContent = formatCurrency(sumVariance);
+        sumVarEl.className = `py-4 px-4 text-right font-mono ${sumVariance < 0 ? 'text-rose-500' : 'text-emerald-500'}`;
+
+        const sumProfEl = document.getElementById('ledger-total-profit');
+        sumProfEl.textContent = formatCurrency(sumProfit);
+        sumProfEl.className = `py-4 px-4 text-right font-mono ${sumProfit < 0 ? 'text-rose-500' : 'text-slate-900 dark:text-white'}`;
+
+        document.getElementById('ledger-total-pct').textContent = avgPct.toFixed(2) + "%";
+    }
+
+    function renderAnalyticsTab(totals) {
+        const isDark = document.documentElement.classList.contains('dark');
+
+        // Scatter plot dataset configuration
+        const scatterData = projects.map(p => {
+            const simExp = p.expense * (simulationExpenseMultiplier / 100);
+            const profit = p.value - simExp;
+            const margin = p.value > 0 ? (profit / p.value) * 100 : 0;
+            return {
+                x: p.value / 1000,
+                y: margin,
+                label: p.name
+            };
+        });
+
+        if (scatterChart) scatterChart.destroy();
+        const scatterCtx = document.getElementById('performance-scatter-chart').getContext('2d');
+        scatterChart = new Chart(scatterCtx, {
+            type: 'scatter',
+            data: {
+                datasets: [{
+                    label: 'Projects',
+                    data: scatterData,
+                    backgroundColor: '#6366f1',
+                    borderColor: '#4f46e5',
+                    pointRadius: 6,
+                    pointHoverRadius: 8
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                const raw = context.raw;
+                                return `${raw.label}: Value KSh ${(raw.x * 1000).toLocaleString()}, Margin: ${raw.y.toFixed(1)}%`;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        title: { display: true, text: 'Contract Value (Thousands KSh)', color: isDark ? '#94a3b8' : '#64748b' },
+                        ticks: { color: isDark ? '#94a3b8' : '#64748b' },
+                        grid: { color: isDark ? '#334155' : '#f1f5f9' }
+                    },
+                    y: {
+                        title: { display: true, text: 'Profit Margin %', color: isDark ? '#94a3b8' : '#64748b' },
+                        ticks: { color: isDark ? '#94a3b8' : '#64748b' },
+                        grid: { color: isDark ? '#334155' : '#f1f5f9' }
+                    }
+                }
+            }
+        });
+
+        // Waterfall / column variance representation
+        const sortedVariance = [...projects].map(p => {
+            const simExp = p.expense * (simulationExpenseMultiplier / 100);
+            const simBud = p.budgeted * (simulationBudgetMultiplier / 100);
+            return {
+                name: p.name.length > 15 ? p.name.substring(0, 15) + '...' : p.name,
+                variance: simBud - simExp
+            };
+        });
+
+        if (waterfallChart) waterfallChart.destroy();
+        const waterfallCtx = document.getElementById('variance-waterfall-chart').getContext('2d');
+        waterfallChart = new Chart(waterfallCtx, {
+            type: 'bar',
+            data: {
+                labels: sortedVariance.map(x => x.name),
+                datasets: [{
+                    label: 'Variance (KSh)',
+                    data: sortedVariance.map(x => x.variance),
+                    backgroundColor: sortedVariance.map(x => x.variance < 0 ? '#ef4444' : '#10b981'),
+                    borderRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return "Variance: " + formatCurrency(context.raw);
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        ticks: { 
+                            color: isDark ? '#94a3b8' : '#64748b',
+                            callback: function(val) {
+                                return val >= 0 ? 'KSh ' + val.toLocaleString() : '-KSh ' + Math.abs(val).toLocaleString();
+                            }
+                        },
+                        grid: { color: isDark ? '#334155' : '#f1f5f9' }
+                    },
+                    x: {
+                        ticks: { color: isDark ? '#94a3b8' : '#64748b', font: { size: 9 }, maxRotation: 45 },
+                        grid: { display: false }
+                    }
+                }
+            }
+        });
+
+        // Client Division Grid Cards
+        const clientSummaries = {};
+        projects.forEach(p => {
+            const prefix = getClientPrefix(p.name);
+            if (!clientSummaries[prefix]) {
+                clientSummaries[prefix] = { value: 0, budgeted: 0, expense: 0, count: 0 };
+            }
+            clientSummaries[prefix].value += p.value;
+            clientSummaries[prefix].budgeted += p.budgeted * (simulationBudgetMultiplier / 100);
+            clientSummaries[prefix].expense += p.expense * (simulationExpenseMultiplier / 100);
+            clientSummaries[prefix].count += 1;
+        });
+
+        const cardsContainer = document.getElementById('client-summary-cards-container');
+        cardsContainer.innerHTML = '';
+
+        Object.keys(clientSummaries).sort().forEach(prefix => {
+            const summary = clientSummaries[prefix];
+            const variance = summary.budgeted - summary.expense;
+            const profit = summary.value - summary.expense;
+            const pct = summary.value > 0 ? (profit / summary.value) * 100 : 0;
+
+            const varianceBadgeClass = variance < 0 
+                ? 'bg-rose-50 text-rose-500 dark:bg-rose-950/20' 
+                : 'bg-emerald-50 text-emerald-500 dark:bg-emerald-950/20';
+
+            const profitBadgeClass = profit < 0
+                ? 'text-rose-500'
+                : 'text-emerald-500';
+
+            cardsContainer.insertAdjacentHTML('beforeend', `
+                <div class="bg-slate-50 dark:bg-slate-900/40 p-4 rounded-2xl border border-slate-100 dark:border-slate-800">
+                    <div class="flex justify-between items-start mb-3">
+                        <span class="text-xs font-bold font-mono text-slate-400 uppercase tracking-widest">${prefix}</span>
+                        <span class="text-[10px] bg-slate-200 dark:bg-slate-800 px-2 py-0.5 rounded-md font-semibold text-slate-500">${summary.count} contracts</span>
+                    </div>
+                    <div class="space-y-2 mt-2">
+                        <div class="flex justify-between text-xs">
+                            <span class="text-slate-400">Total Value:</span>
+                            <span class="font-bold font-mono text-slate-700 dark:text-slate-300 text-[11px]">${formatCurrency(summary.value)}</span>
+                        </div>
+                        <div class="flex justify-between text-xs">
+                            <span class="text-slate-400">Total Expense:</span>
+                            <span class="font-semibold font-mono text-slate-700 dark:text-slate-300 text-[11px]">${formatCurrency(summary.expense)}</span>
+                        </div>
+                        <div class="flex justify-between text-xs items-center">
+                            <span class="text-slate-400">Variance:</span>
+                            <span class="font-mono text-[10px] px-1.5 py-0.5 rounded ${varianceBadgeClass}">${formatCurrency(variance)}</span>
+                        </div>
+                        <div class="flex justify-between text-xs pt-1.5 border-t border-slate-200/50 dark:border-slate-800/50">
+                            <span class="font-bold text-slate-600 dark:text-slate-400">Net Profit:</span>
+                            <span class="font-bold font-mono ${profitBadgeClass} text-[11px]">${formatCurrency(profit)} (${pct.toFixed(1)}%)</span>
+                        </div>
+                    </div>
+                </div>
+            `);
+        });
+    }
+
+    function renderForecasterTab(totals) {
+        const profitOut = document.getElementById('sim-outcome-profit');
+        const profitDelta = document.getElementById('sim-outcome-profit-delta');
+        const marginOut = document.getElementById('sim-outcome-margin');
+        const varianceOut = document.getElementById('sim-outcome-variance');
+        const varStatus = document.getElementById('sim-outcome-variance-status');
+
+        profitOut.textContent = formatCurrency(totals.totalProfit);
+        marginOut.textContent = formatPercent(totals.overallProfitPct);
+        varianceOut.textContent = formatCurrency(totals.totalVariance);
+
+        let baselineValue = 0;
+        let baselineExpense = 0;
+        projects.forEach(p => {
+            baselineValue += p.value;
+            baselineExpense += p.expense;
+        });
+        const baselineProfit = baselineValue - baselineExpense;
+
+        const profitDiff = totals.totalProfit - baselineProfit;
+
+        if (profitDiff === 0) {
+            profitDelta.textContent = "Matching baseline financials";
+            profitDelta.className = "text-[10px] text-slate-400";
+            profitOut.className = "text-xl font-bold font-mono text-slate-800 dark:text-white";
+        } else if (profitDiff > 0) {
+            profitDelta.textContent = `+${formatCurrency(profitDiff)} surplus vs baseline`;
+            profitDelta.className = "text-[10px] text-emerald-500 font-semibold animate-pulse-slow";
+            profitOut.className = "text-xl font-bold font-mono text-emerald-500";
+        } else {
+            profitDelta.textContent = `-${formatCurrency(Math.abs(profitDiff))} deficit vs baseline`;
+            profitDelta.className = "text-[10px] text-rose-500 font-semibold";
+            profitOut.className = "text-xl font-bold font-mono text-rose-500";
+        }
+
+        if (totals.totalVariance < 0) {
+            varianceOut.className = "text-xl font-bold font-mono text-rose-500";
+        } else {
+            varianceOut.className = "text-xl font-bold font-mono text-emerald-500";
+        }
+
+        varStatus.textContent = `Total over-budget projects: ${totals.projectsOverBudget}`;
+        if (totals.projectsOverBudget > 0) {
+            varStatus.className = "text-[10px] text-rose-500 font-semibold";
+        } else {
+            varStatus.className = "text-[10px] text-slate-400";
+        }
+    }
+
+    // Initialize application on window load event
+    window.onload = function() {
+        initTheme();
+        renderAll();
+    }
+</script>
+</body>
+</html>

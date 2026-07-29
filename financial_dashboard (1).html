@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Executive Financial Performance Dashboard</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- FontAwesome for Premium Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Plus Jakarta Sans', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0f7ff',
+                            100: '#e0effe',
+                            500: '#0284c7',
+                            600: '#0369a1',
+                            700: '#075985',
+                            900: '#0c4a6e',
+                        },
+                        accent: {
+                            emerald: '#10b981',
+                            rose: '#f43f5e',
+                            amber: '#f59e0b'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #f8fafc;
+        }
+        .dark body {
+            background-color: #0f172a;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        .dark ::-webkit-scrollbar-thumb {
+            background: #475569;
+        }
+        /* Print Styles */
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+            .print-card {
+                break-inside: avoid;
+                border: 1px solid #e2e8f0 !important;
+                box-shadow: none !important;
+                background: white !important;
+                color: black !important;
+            }
+        }
+    </style>
+</head>
+<body class="transition-colors duration-200 text-slate-800 dark:text-slate-100 min-h-screen flex flex-col">
+
+    <!-- Presentation Header & Top Control Bar -->
+    <header class="no-print bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-40 transition-colors duration-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="bg-brand-600 text-white p-2.5 rounded-xl shadow-md shadow-brand-500/20">
+                    <i class="fa-solid fa-chart-line-up text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg leading-tight tracking-tight text-slate-900 dark:text-white">Apex Ledger</h1>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Financial Performance Dashboard (Source: image_3a095b.png)</p>
+                </div>
+            </div>
+
+            <!-- Dashboard Global Controls -->
+            <div class="flex items-center space-x-3">
+                <!-- Data Selection Mode (Excluding July as requested by user) -->
+                <div class="bg-slate-100 dark:bg-slate-800 p-1 rounded-lg flex items-center space-x-1">
+                    <button id="btnActualsOnly" onclick="setReportingPeriod('actuals')" class="px-3 py-1.5 rounded-md text-xs font-semibold transition-all shadow-sm bg-white dark:bg-slate-700 text-brand-600 dark:text-brand-400">
+                        Actuals Only (Oct - Jun)
+                    </button>
+                    <button id="btnAllMonths" onclick="setReportingPeriod('all')" class="px-3 py-1.5 rounded-md text-xs font-semibold transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200">
+                        Include Projections (Jul - Dec)
+                    </button>
+                </div>
+
+                <!-- Dark Mode Toggle -->
+                <button onclick="toggleDarkMode()" class="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all text-slate-600 dark:text-slate-300" title="Toggle Theme">
+                    <i class="fa-solid fa-moon dark:hidden"></i>
+                    <i class="fa-solid fa-sun hidden dark:inline"></i>
+                </button>
+
+                <!-- Fullscreen Presenter Mode -->
+                <button onclick="togglePresenterMode()" class="p-2 rounded-lg bg-brand-50 hover:bg-brand-100 dark:bg-brand-950/40 dark:hover:bg-brand-900/60 transition-all text-brand-600 dark:text-brand-400 font-medium text-xs flex items-center space-x-1" title="Presentation View">
+                    <i class="fa-solid fa-chalkboard-user"></i>
+                    <span class="hidden sm:inline">Presentation Mode</span>
+                </button>
+
+                <!-- Print Handout Button -->
+                <button onclick="window.print()" class="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all text-slate-600 dark:text-slate-300" title="Print Executive Handout">
+                    <i class="fa-solid fa-print"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Presentation Mode Overlay (Interactive slide deck presentation view) -->
+    <div id="presenterModePanel" class="fixed inset-0 bg-slate-950 z-50 hidden flex-col justify-between p-6 sm:p-10 text-white">
+        <!-- Top bar of presenter mode -->
+        <div class="flex justify-between items-center border-b border-slate-800 pb-4">
+            <div class="flex items-center space-x-3">
+                <span class="px-2.5 py-1 bg-brand-600 text-xs font-bold rounded uppercase tracking-wider">Presenting</span>
+                <h2 class="text-xl font-bold tracking-tight">Executive Financial Briefing</h2>
+            </div>
+            <div class="flex items-center space-x-4">
+                <span class="text-xs text-slate-400">Slide <span id="currentSlideNum">1</span> of 3</span>
+                <button onclick="togglePresenterMode()" class="px-3 py-1.5 bg-rose-600/20 hover:bg-rose-600 text-rose-400 hover:text-white rounded-lg text-xs transition-all flex items-center space-x-1">
+                    <i class="fa-solid fa-xmark"></i>
+                    <span>Exit Presenter Mode</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Slide Content Display -->
+        <div class="flex-grow flex flex-col justify-center my-8 max-w-6xl mx-auto w-full">
+            <!-- Slide 1: Executive Summary Metrics -->
+            <div id="slide1" class="slide-content block">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="col-span-1 md:col-span-3 mb-4">
+                        <span class="text-brand-400 text-sm font-semibold tracking-wide uppercase">Slide 1: High Level Summary</span>
+                        <h3 class="text-3xl font-extrabold mt-1">Cumulative Fiscal Summary (Oct 25 - Jun 26)</h3>
+                        <p class="text-slate-400 mt-2">Comprehensive review of revenue, expenditure, and net cash margins derived directly from primary ledgers.</p>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 flex flex-col justify-between shadow-xl">
+                        <div>
+                            <span class="text-slate-400 text-xs font-bold uppercase tracking-wider">Gross Sales Revenue</span>
+                            <div class="text-4xl font-extrabold text-brand-400 mt-2" id="presTotalSales">KES 133.3M</div>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-4"><i class="fa-solid fa-circle-info text-brand-400 mr-1"></i> Peak transaction volume observed in Jan-26 with KES 49.1M.</p>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 flex flex-col justify-between shadow-xl">
+                        <div>
+                            <span class="text-slate-400 text-xs font-bold uppercase tracking-wider">Net Operating Profit</span>
+                            <div class="text-4xl font-extrabold text-emerald-400 mt-2" id="presTotalProfit">KES 16.4M</div>
+                        </div>
+                        <div class="flex items-center space-x-2 mt-4">
+                            <span class="px-2.5 py-1 bg-emerald-500/10 text-emerald-400 rounded-md text-xs font-bold" id="presProfitMargin">12.31% Profit Margin</span>
+                        </div>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 flex flex-col justify-between shadow-xl">
+                        <div>
+                            <span class="text-slate-400 text-xs font-bold uppercase tracking-wider">Direct Tax Liability (KRA)</span>
+                            <div class="text-4xl font-extrabold text-amber-400 mt-2" id="presTotalKRA">KES 12.0M</div>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-4"><i class="fa-solid fa-triangle-exclamation text-amber-500 mr-1"></i> Represents 9.06% of gross sales liabilities accumulated.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Slide 2: Charts & Visual Performance Analysis -->
+            <div id="slide2" class="slide-content hidden h-full">
+                <div class="h-full flex flex-col justify-between">
+                    <div class="mb-4">
+                        <span class="text-brand-400 text-sm font-semibold tracking-wide uppercase">Slide 2: Visual Trend Analysis</span>
+                        <h3 class="text-3xl font-extrabold mt-1">Operational Performance Trends</h3>
+                        <p class="text-slate-400 mt-2">Historical month-on-month analysis showcasing the extreme performance spike of January 2026.</p>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 flex-grow flex items-center justify-center max-h-[400px]">
+                        <canvas id="presenterChart" class="w-full h-full max-h-[350px]"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Slide 3: Executive Strategic Takeaways -->
+            <div id="slide3" class="slide-content hidden">
+                <div>
+                    <span class="text-brand-400 text-sm font-semibold tracking-wide uppercase">Slide 3: Business Insights & Strategic Action</span>
+                    <h3 class="text-3xl font-extrabold mt-1">Key Performance Takeaways</h3>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+                        <div class="bg-slate-900/50 border border-slate-800 rounded-xl p-5 flex items-start space-x-4">
+                            <div class="p-3 bg-brand-500/10 text-brand-400 rounded-lg">
+                                <i class="fa-solid fa-scale-unbalanced text-lg"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-bold text-white text-base">Exceptional Highs & Moderate Drag</h4>
+                                <p class="text-xs text-slate-400 mt-1 leading-relaxed">The entire fiscal period's profitability relies significantly on the massive sales spike in January 2026 (KES 49.12M). Six out of the nine active months recorded operating deficits due to high structural expenses.</p>
+                            </div>
+                        </div>
+
+                        <div class="bg-slate-900/50 border border-slate-800 rounded-xl p-5 flex items-start space-x-4">
+                            <div class="p-3 bg-emerald-500/10 text-emerald-400 rounded-lg">
+                                <i class="fa-solid fa-wallet text-lg"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-bold text-white text-base">Cash Collection Efficiency</h4>
+                                <p class="text-xs text-slate-400 mt-1 leading-relaxed">Collections (KES 118.6M) tracked closely with overall sales performance, indicating robust accounts receivable practices. February and March generated optimal cash buffer periods.</p>
+                            </div>
+                        </div>
+
+                        <div class="bg-slate-900/50 border border-slate-800 rounded-xl p-5 flex items-start space-x-4">
+                            <div class="p-3 bg-amber-500/10 text-amber-400 rounded-lg">
+                                <i class="fa-solid fa-piggy-bank text-lg"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-bold text-white text-base">Tax Optimization Runway</h4>
+                                <p class="text-xs text-slate-400 mt-1 leading-relaxed">Output VAT (KES 15.58M) vastly exceeded Input VAT (KES 3.5M), creating substantial net payment thresholds. Strategically reviewing suppliers with compliant VAT registration is critical to optimize input tax deductions.</p>
+                            </div>
+                        </div>
+
+                        <div class="bg-slate-900/50 border border-slate-800 rounded-xl p-5 flex items-start space-x-4">
+                            <div class="p-3 bg-rose-500/10 text-rose-400 rounded-lg">
+                                <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-bold text-white text-base">Cost Management Recommendations</h4>
+                                <p class="text-xs text-slate-400 mt-1 leading-relaxed">Operating Expenses peaked dramatically in February (KES 19.87M) and March (KES 19.23M). Operational management should implement immediate departmental budget controls to protect core margins during lower sales periods.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Presenter navigation controls -->
+        <div class="flex justify-between items-center border-t border-slate-800 pt-4">
+            <button onclick="prevSlide()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 active:bg-slate-600 rounded-lg text-sm transition-all flex items-center space-x-2">
+                <i class="fa-solid fa-arrow-left"></i>
+                <span>Previous Slide</span>
+            </button>
+            <div class="flex space-x-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-brand-500 transition-all cursor-pointer" onclick="goToSlide(1)" id="slideDot1"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-slate-600 transition-all cursor-pointer" onclick="goToSlide(2)" id="slideDot2"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-slate-600 transition-all cursor-pointer" onclick="goToSlide(3)" id="slideDot3"></span>
+            </div>
+            <button onclick="nextSlide()" class="px-4 py-2 bg-brand-600 hover:bg-brand-500 active:bg-brand-700 rounded-lg text-sm transition-all flex items-center space-x-2">
+                <span>Next Slide</span>
+                <i class="fa-solid fa-arrow-right"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Workspace Container -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <!-- Welcome Alert & Dynamic Context Bar -->
+        <div class="no-print mb-8 bg-gradient-to-r from-brand-900 to-brand-700 text-white rounded-2xl p-6 shadow-lg shadow-brand-900/15 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div>
+                <span class="px-2 py-0.5 bg-brand-500 text-[10px] uppercase font-extrabold tracking-wider rounded">Executive Report</span>
+                <h2 class="text-2xl font-extrabold mt-1 tracking-tight">Enterprise Performance Review</h2>
+                <p class="text-sm text-brand-100/80 mt-1 max-w-2xl">This platform presents critical financial actuals from October 2025 to June 2026. Data beyond July has been cleanly set to pending forecast in accordance with executive preference.</p>
+            </div>
+            <div class="flex items-center space-x-3 self-start md:self-auto">
+                <button onclick="scrollToGrid()" class="px-4 py-2 bg-white/10 hover:bg-white/20 active:bg-white/5 text-white text-xs font-semibold rounded-lg transition-all border border-white/10">
+                    <i class="fa-solid fa-table mr-1.5"></i> Edit Raw Grid
+                </button>
+                <button onclick="exportToCSV()" class="px-4 py-2 bg-brand-500 hover:bg-brand-400 text-white text-xs font-bold rounded-lg transition-all shadow-md shadow-brand-600/10">
+                    <i class="fa-solid fa-file-csv mr-1.5"></i> Export Ledger CSV
+                </button>
+            </div>
+        </div>
+
+        <!-- Interactive KPI Block -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            <!-- Metric Card 1: Gross Revenue -->
+            <div class="print-card bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm transition-all hover:shadow-md">
+                <div class="flex justify-between items-start">
+                    <p class="text-slate-400 dark:text-slate-500 text-xs font-bold uppercase tracking-wider">Gross Sales Revenue</p>
+                    <span class="p-2 bg-brand-50 dark:bg-brand-950/40 text-brand-500 dark:text-brand-400 rounded-xl text-sm">
+                        <i class="fa-solid fa-sack-dollar"></i>
+                    </span>
+                </div>
+                <div class="mt-4">
+                    <h3 class="text-2xl sm:text-3xl font-extrabold tracking-tight" id="kpiSales">KES 133,325,443.61</h3>
+                    <p class="text-xs text-slate-500 mt-2 flex items-center">
+                        <span class="text-emerald-500 font-semibold mr-1.5">
+                            <i class="fa-solid fa-circle-check"></i> Primary Data
+                        </span>
+                        derived from actuals
+                    </p>
+                </div>
+            </div>
+
+            <!-- Metric Card 2: Cumulative Expenses -->
+            <div class="print-card bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm transition-all hover:shadow-md">
+                <div class="flex justify-between items-start">
+                    <p class="text-slate-400 dark:text-slate-500 text-xs font-bold uppercase tracking-wider">Operating Expenses</p>
+                    <span class="p-2 bg-rose-50 dark:bg-rose-950/40 text-rose-500 dark:text-rose-400 rounded-xl text-sm">
+                        <i class="fa-solid fa-wallet"></i>
+                    </span>
+                </div>
+                <div class="mt-4">
+                    <h3 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-rose-600 dark:text-rose-400" id="kpiExpenses">KES 117,026,254.94</h3>
+                    <p class="text-xs text-slate-500 mt-2 flex items-center">
+                        <span class="text-rose-500 font-semibold mr-1.5">
+                            <i class="fa-solid fa-chart-line"></i> 87.77%
+                        </span>
+                        of gross sales consumed
+                    </p>
+                </div>
+            </div>
+
+            <!-- Metric Card 3: Net Operational Profit -->
+            <div class="print-card bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm transition-all hover:shadow-md">
+                <div class="flex justify-between items-start">
+                    <p class="text-slate-400 dark:text-slate-500 text-xs font-bold uppercase tracking-wider">Net Profit Margin</p>
+                    <span class="p-2 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-500 dark:text-emerald-400 rounded-xl text-sm">
+                        <i class="fa-solid fa-percent"></i>
+                    </span>
+                </div>
+                <div class="mt-4">
+                    <h3 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-emerald-600 dark:text-emerald-400" id="kpiProfit">KES 16,409,923.67</h3>
+                    <p class="text-xs text-slate-500 mt-2 flex items-center">
+                        <span class="text-emerald-500 font-semibold mr-1" id="kpiProfitMargin">
+                            12.31%
+                        </span>
+                        average profitability
+                    </p>
+                </div>
+            </div>
+
+            <!-- Metric Card 4: Total Tax Liabilities -->
+            <div class="print-card bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm transition-all hover:shadow-md">
+                <div class="flex justify-between items-start">
+                    <p class="text-slate-400 dark:text-slate-500 text-xs font-bold uppercase tracking-wider">KRA Tax / Collection</p>
+                    <span class="p-2 bg-amber-50 dark:bg-amber-950/40 text-amber-500 dark:text-amber-400 rounded-xl text-sm">
+                        <i class="fa-solid fa-building-columns"></i>
+                    </span>
+                </div>
+                <div class="mt-4">
+                    <h3 class="text-2xl sm:text-3xl font-extrabold tracking-tight" id="kpiKRA">KES 12,079,901.33</h3>
+                    <p class="text-xs text-slate-500 mt-2 flex items-center">
+                        <span class="text-amber-500 font-semibold mr-1">
+                            <i class="fa-solid fa-coins"></i> Cash Coll:
+                        </span>
+                        <span id="kpiCollection" class="ml-1 font-semibold text-slate-700 dark:text-slate-300">118.6M</span>
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Visualizations and Analysis Section -->
+        <section class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
+            <!-- Chart Card: Main Operational Trend -->
+            <div class="print-card lg:col-span-2 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm">
+                <div class="flex justify-between items-center mb-6">
+                    <div>
+                        <h3 class="text-base font-extrabold text-slate-950 dark:text-slate-50">Sales vs Operating Expenses</h3>
+                        <p class="text-xs text-slate-400">Comparing month-over-month transactional sales and operating expenditures</p>
+                    </div>
+                    <span class="text-xs bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 px-2.5 py-1 rounded font-semibold">Line Chart</span>
+                </div>
+                <div class="h-80 w-full">
+                    <canvas id="salesExpensesChart" class="w-full h-full"></canvas>
+                </div>
+            </div>
+
+            <!-- Chart Card: Tax Breakdown & Liquidity -->
+            <div class="print-card bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+                <div>
+                    <div class="flex justify-between items-center mb-6">
+                        <div>
+                            <h3 class="text-base font-extrabold text-slate-950 dark:text-slate-50">VAT Exposure Breakdown</h3>
+                            <p class="text-xs text-slate-400">Comparing cumulative Output VAT vs Input VAT claims</p>
+                        </div>
+                    </div>
+                    <div class="h-56 w-full flex items-center justify-center">
+                        <canvas id="vatDoughnutChart"></canvas>
+                    </div>
+                </div>
+                
+                <div class="mt-6 border-t border-slate-100 dark:border-slate-800 pt-4 grid grid-cols-2 gap-4 text-center">
+                    <div>
+                        <span class="text-[10px] text-slate-400 font-bold uppercase block">Avg. Output VAT</span>
+                        <span class="text-sm font-extrabold text-brand-600 dark:text-brand-400" id="avgOutputVAT">KES 1.73M</span>
+                    </div>
+                    <div>
+                        <span class="text-[10px] text-slate-400 font-bold uppercase block">Avg. Input VAT</span>
+                        <span class="text-sm font-extrabold text-accent-amber" id="avgInputVAT">KES 389.7K</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Interactive Ledger Sheet Section -->
+        <section id="rawGridSection" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm overflow-hidden mb-8">
+            <div class="no-print p-6 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div>
+                    <h3 class="text-lg font-extrabold text-slate-950 dark:text-slate-50 flex items-center">
+                        <i class="fa-solid fa-table-list mr-2 text-brand-500"></i> Active Ledger Sheet
+                    </h3>
+                    <p class="text-xs text-slate-400 mt-0.5">Click any cell in the Sales, Expenses, VAT, or Tax columns below to dynamically test calculations.</p>
+                </div>
+                <div class="flex items-center space-x-2">
+                    <button onclick="resetLedgerData()" class="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold rounded-lg transition-all flex items-center space-x-1.5 text-slate-600 dark:text-slate-300">
+                        <i class="fa-solid fa-rotate-left"></i>
+                        <span>Reset Data</span>
+                    </button>
+                    <button onclick="addNewMonthRow()" id="btnAddMonthRow" class="px-3 py-1.5 bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold rounded-lg transition-all flex items-center space-x-1.5 shadow-sm shadow-brand-500/10">
+                        <i class="fa-solid fa-plus"></i>
+                        <span>Append Month</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Interactive Spreadsheet Block -->
+            <div class="overflow-x-auto w-full">
+                <table class="w-full text-left border-collapse min-w-[900px]" id="ledgerTable">
+                    <thead>
+                        <tr class="bg-slate-50 dark:bg-slate-950/40 text-[10px] text-slate-400 uppercase font-bold tracking-wider border-b border-slate-100 dark:border-slate-800">
+                            <th class="px-6 py-4 w-32">Month</th>
+                            <th class="px-6 py-4 text-right">Sales (KES)</th>
+                            <th class="px-6 py-4 text-right">Output VAT (KES)</th>
+                            <th class="px-6 py-4 text-right">Expenses (KES)</th>
+                            <th class="px-6 py-4 text-right">Input VAT (KES)</th>
+                            <th class="px-6 py-4 text-right">Profit / Loss (KES)</th>
+                            <th class="px-6 py-4 text-right">KRA Tax (KES)</th>
+                            <th class="px-6 py-4 text-right">Collection (KES)</th>
+                            <th class="px-6 py-4 text-center w-12 no-print">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800 text-xs font-medium" id="ledgerBody">
+                        <!-- Dynamic Rows loaded via Javascript -->
+                    </tbody>
+                    <tfoot>
+                        <tr class="bg-slate-50/50 dark:bg-slate-950/20 font-bold border-t-2 border-slate-200 dark:border-slate-700">
+                            <td class="px-6 py-4 text-slate-950 dark:text-slate-100 uppercase tracking-wider font-extrabold text-xs">Totals</td>
+                            <td class="px-6 py-4 text-right text-slate-950 dark:text-slate-100 text-xs" id="totalSalesCell">0.00</td>
+                            <td class="px-6 py-4 text-right text-slate-500 dark:text-slate-400 text-xs" id="totalOutputVATCell">0.00</td>
+                            <td class="px-6 py-4 text-right text-rose-600 dark:text-rose-400 text-xs" id="totalExpensesCell">0.00</td>
+                            <td class="px-6 py-4 text-right text-slate-500 dark:text-slate-400 text-xs" id="totalInputVATCell">0.00</td>
+                            <td class="px-6 py-4 text-right text-emerald-600 dark:text-emerald-400 text-xs" id="totalProfitCell">0.00</td>
+                            <td class="px-6 py-4 text-right text-amber-500 dark:text-amber-400 text-xs" id="totalKRACell">0.00</td>
+                            <td class="px-6 py-4 text-right text-slate-950 dark:text-slate-100 text-xs" id="totalCollectionCell">0.00</td>
+                            <td class="px-6 py-4 no-print"></td>
+                        </tr>
+                        <!-- Percentage Profit Row -->
+                        <tr class="bg-brand-50/50 dark:bg-brand-950/10 font-bold border-t border-brand-100 dark:border-brand-900/40">
+                            <td class="px-6 py-4 text-slate-950 dark:text-slate-100 font-extrabold text-xs">Profit Margin %</td>
+                            <td colspan="7" class="px-6 py-4 text-left text-brand-600 dark:text-brand-400 text-base font-extrabold" id="profitPercentageCell">12.31%</td>
+                            <td class="px-6 py-4 no-print"></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </section>
+
+        <!-- Executive Advisory Insights -->
+        <section class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div class="print-card bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm">
+                <div class="flex items-center space-x-3 mb-4">
+                    <div class="p-2 bg-emerald-100 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 rounded-lg">
+                        <i class="fa-solid fa-circle-check"></i>
+                    </div>
+                    <h4 class="font-extrabold text-slate-950 dark:text-slate-50 text-sm">Revenue High-Water Mark</h4>
+                </div>
+                <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                    <strong>January 2026</strong> stands as an incredible outlier representing KES 49.12M in gross transactions. This single month offset structural expenses accumulated during the winter quarters to secure a net positive performance overall.
+                </p>
+            </div>
+
+            <div class="print-card bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm">
+                <div class="flex items-center space-x-3 mb-4">
+                    <div class="p-2 bg-rose-100 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 rounded-lg">
+                        <i class="fa-solid fa-triangle-exclamation"></i>
+                    </div>
+                    <h4 class="font-extrabold text-slate-950 dark:text-slate-50 text-sm">Operational Cost Drag</h4>
+                </div>
+                <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                    Six active months experienced operating losses. This indicates high structural baseline expenses (particularly visible in Feb-26 and Mar-26 exceeding KES 19M) that must be optimized during standard cycles.
+                </p>
+            </div>
+
+            <div class="print-card bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm">
+                <div class="flex items-center space-x-3 mb-4">
+                    <div class="p-2 bg-brand-100 dark:bg-brand-950/40 text-brand-600 dark:text-brand-400 rounded-lg">
+                        <i class="fa-solid fa-percent"></i>
+                    </div>
+                    <h4 class="font-extrabold text-slate-950 dark:text-slate-50 text-sm">Tax Exposure Metrics</h4>
+                </div>
+                <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                    Output VAT of KES 15.58M compared to Input VAT of KES 3.50M exposes a massive net tax payable balance. Strategically engaging VAT-compliant partners will help offset this exposure in future cycles.
+                </p>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="no-print mt-auto bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 py-6 text-center text-xs text-slate-400 dark:text-slate-500">
+        <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <p>&copy; 2026 Apex Ledger. Prepared for executive committee. Verbatim image data matching enabled.</p>
+            <div class="flex space-x-4">
+                <a href="#" class="hover:text-brand-500">Privacy Protocol</a>
+                <span>&bull;</span>
+                <a href="#" class="hover:text-brand-500">Security Audit</a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // Primary Financial Data as represented in image_3a095b.png / image_3a05d9.png
+        const BASE_ACTUALS_DATA = [
+            { month: "Oct-25", sales: 7305104.64, outputVat: 1168816.74, expenses: 10494049.83, inputVat: 518890.99, profit: -3188945.19, kra: 649925.75, collection: 15072591.58, type: 'actual' },
+            { month: "Nov-25", sales: 10776962.00, outputVat: 1724313.92, expenses: 8022424.07, inputVat: 432362.32, profit: 2754537.33, kra: 1291951.60, collection: 6471594.12, type: 'actual' },
+            { month: "Dec-25", sales: 11859846.86, outputVat: 1897575.50, expenses: 11016091.45, inputVat: 311026.92, profit: 843755.41, kra: 1586548.58, collection: 15975292.25, type: 'actual' },
+            { month: "Jan-26", sales: 49126880.40, outputVat: 2344958.78, expenses: 12666841.48, inputVat: 462449.66, profit: 36460038.92, kra: 1882509.12, collection: 8314631.54, type: 'actual' },
+            { month: "Feb-26", sales: 12062108.85, outputVat: 1818409.97, expenses: 19872439.59, inputVat: 372292.82, profit: -7810330.74, kra: 1446117.15, collection: 17871438.48, type: 'actual' },
+            { month: "Mar-26", sales: 14622856.50, outputVat: 2222153.04, expenses: 19239965.00, inputVat: 289999.44, profit: -4506373.50, kra: 1932153.60, collection: 19448158.64, type: 'actual' },
+            { month: "Apr-26", sales: 13511556.00, outputVat: 2161848.96, expenses: 14735461.80, inputVat: 370703.72, profit: -1223905.80, kra: 1791145.24, collection: 14125785.35, type: 'actual' },
+            { month: "May-26", sales: 3380646.11, outputVat: 540903.38, expenses: 8724762.72, inputVat: 301861.09, profit: -5344116.61, kra: 239042.29, collection: 9223003.80, type: 'actual' },
+            { month: "Jun-26", sales: 10679482.25, outputVat: 1708717.16, expenses: 12254219.00, inputVat: 448209.15, profit: -1574736.75, kra: 1260508.01, collection: 12139103.78, type: 'actual' }
+        ];
+
+        // Placeholder projections for July onwards to preserve grid layout framework
+        const PROJECTIONS_DATA = [
+            { month: "Jul-26", sales: 0, outputVat: 0, expenses: 0, inputVat: 0, profit: 0, kra: 0, collection: 0, type: 'projection' },
+            { month: "Aug-26", sales: 0, outputVat: 0, expenses: 0, inputVat: 0, profit: 0, kra: 0, collection: 0, type: 'projection' },
+            { month: "Sep-26", sales: 0, outputVat: 0, expenses: 0, inputVat: 0, profit: 0, kra: 0, collection: 0, type: 'projection' },
+            { month: "Oct-26", sales: 0, outputVat: 0, expenses: 0, inputVat: 0, profit: 0, kra: 0, collection: 0, type: 'projection' },
+            { month: "Nov-26", sales: 0, outputVat: 0, expenses: 0, inputVat: 0, profit: 0, kra: 0, collection: 0, type: 'projection' },
+            { month: "Dec-26", sales: 0, outputVat: 0, expenses: 0, inputVat: 0, profit: 0, kra: 0, collection: 0, type: 'projection' }
+        ];
+
+        let activeLedger = JSON.parse(JSON.stringify(BASE_ACTUALS_DATA)); // Clone initial actuals data
+        let reportingMode = 'actuals'; // Can be 'actuals' or 'all'
+        
+        // Chart handles
+        let salesChart = null;
+        let vatChart = null;
+        let presenterChart = null;
+        
+        // Presenter mode state
+        let currentSlide = 1;
+
+        // Initialize state on window load
+        window.onload = function() {
+            renderLedgerTable();
+            initCharts();
+            updateKPIs();
+        };
+
+        // Helper to format currency accurately
+        function formatCurrency(val) {
+            if (val === null || val === undefined || isNaN(val)) return '0.00';
+            const parts = parseFloat(val).toFixed(2).split('.');
+            parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+            
+            // Handle negative values with parenthetical representation standard in accounting
+            if (parseFloat(val) < 0) {
+                return `(${parts.join('.').replace('-', '')})`;
+            }
+            return parts.join('.');
+        }
+
+        // Parse local float helper
+        function cleanFloat(val) {
+            if (typeof val === 'number') return val;
+            if (!val) return 0;
+            return parseFloat(val.replace(/[^0-9.-]+/g, '')) || 0;
+        }
+
+        // Render raw editable ledger data
+        function renderLedgerTable() {
+            const tbody = document.getElementById('ledgerBody');
+            tbody.innerHTML = '';
+
+            let dataToDisplay = [...activeLedger];
+            if (reportingMode === 'all') {
+                dataToDisplay = [...activeLedger, ...PROJECTIONS_DATA];
+            }
+
+            dataToDisplay.forEach((row, index) => {
+                const tr = document.createElement('tr');
+                const isProjection = row.type === 'projection';
+                
+                tr.className = isProjection 
+                    ? "bg-slate-100/40 dark:bg-slate-950/10 text-slate-400 dark:text-slate-500 select-none" 
+                    : "hover:bg-slate-50 dark:hover:bg-slate-950/20 transition-all";
+
+                // Generate Month TD
+                const tdMonth = document.createElement('td');
+                tdMonth.className = "px-6 py-3.5 font-bold text-slate-900 dark:text-slate-100";
+                tdMonth.innerText = row.month;
+                tr.appendChild(tdMonth);
+
+                // Sales TD (Editable)
+                tr.appendChild(createEditableTD(row.sales, (val) => {
+                    row.sales = cleanFloat(val);
+                    row.profit = row.sales - row.expenses;
+                    renderLedgerTable();
+                    updateKPIs();
+                    updateCharts();
+                }, isProjection));
+
+                // Output VAT TD (Editable)
+                tr.appendChild(createEditableTD(row.outputVat, (val) => {
+                    row.outputVat = cleanFloat(val);
+                    renderLedgerTable();
+                    updateKPIs();
+                    updateCharts();
+                }, isProjection));
+
+                // Expenses TD (Editable)
+                tr.appendChild(createEditableTD(row.expenses, (val) => {
+                    row.expenses = cleanFloat(val);
+                    row.profit = row.sales - row.expenses;
+                    renderLedgerTable();
+                    updateKPIs();
+                    updateCharts();
+                }, isProjection));
+
+                // Input VAT TD (Editable)
+                tr.appendChild(createEditableTD(row.inputVat, (val) => {
+                    row.inputVat = cleanFloat(val);
+                    renderLedgerTable();
+                    updateKPIs();
+                    updateCharts();
+                }, isProjection));
+
+                // Profit TD (Calculated)
+                const tdProfit = document.createElement('td');
+                tdProfit.className = `px-6 py-3.5 text-right font-extrabold ${row.profit < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`;
+                tdProfit.innerText = formatCurrency(row.profit);
+                tr.appendChild(tdProfit);
+
+                // KRA TD (Editable)
+                tr.appendChild(createEditableTD(row.kra, (val) => {
+                    row.kra = cleanFloat(val);
+                    renderLedgerTable();
+                    updateKPIs();
+                    updateCharts();
+                }, isProjection));
+
+                // Collection TD (Editable)
+                tr.appendChild(createEditableTD(row.collection, (val) => {
+                    row.collection = cleanFloat(val);
+                    renderLedgerTable();
+                    updateKPIs();
+                    updateCharts();
+                }, isProjection));
+
+                // Action / Delete TD
+                const tdAction = document.createElement('td');
+                tdAction.className = "px-6 py-3.5 text-center no-print";
+                if (!isProjection) {
+                    tdAction.innerHTML = `
+                        <button onclick="deleteLedgerRow(${index})" class="text-rose-500 hover:text-rose-700 p-1 rounded hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-all">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    `;
+                } else {
+                    tdAction.innerHTML = `<span class="text-[10px] uppercase font-bold tracking-wider opacity-60">Forecast</span>`;
+                }
+                tr.appendChild(tdAction);
+
+                tbody.appendChild(tr);
+            });
+
+            calculateAndDisplayTotals();
+        }
+
+        // Helper to create editable cell
+        function createEditableTD(initialValue, onUpdate, isDisabled = false) {
+            const td = document.createElement('td');
+            td.className = "px-6 py-3.5 text-right font-medium cursor-pointer relative group";
+            
+            if (isDisabled) {
+                td.innerText = "-";
+                td.className += " cursor-not-allowed";
+                return td;
+            }
+
+            td.innerText = formatCurrency(initialValue);
+            
+            // Edit activation
+            td.onclick = function() {
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.value = initialValue.toFixed(2);
+                input.className = "w-full bg-white dark:bg-slate-800 text-right border-2 border-brand-500 rounded px-1 py-0.5 outline-none font-bold text-slate-900 dark:text-white";
+                
+                td.innerHTML = '';
+                td.appendChild(input);
+                input.focus();
+                input.select();
+
+                let finished = false;
+                const commit = () => {
+                    if (finished) return;
+                    finished = true;
+                    onUpdate(input.value);
+                };
+
+                input.onblur = commit;
+                input.onkeydown = (e) => {
+                    if (e.key === 'Enter') commit();
+                    if (e.key === 'Escape') {
+                        finished = true;
+                        td.innerText = formatCurrency(initialValue);
+                    }
+                };
+            };
+
+            return td;
+        }
+
+        // Calculate ledger summation metrics
+        function calculateAndDisplayTotals() {
+            let dataToSum = [...activeLedger];
+            if (reportingMode === 'all') {
+                dataToSum = [...activeLedger, ...PROJECTIONS_DATA];
+            }
+
+            const totals = dataToSum.reduce((acc, row) => {
+                acc.sales += row.sales;
+                acc.outputVat += row.outputVat;
+                acc.expenses += row.expenses;
+                acc.inputVat += row.inputVat;
+                acc.profit += row.profit;
+                acc.kra += row.kra;
+                acc.collection += row.collection;
+                return acc;
+            }, { sales: 0, outputVat: 0, expenses: 0, inputVat: 0, profit: 0, kra: 0, collection: 0 });
+
+            document.getElementById('totalSalesCell').innerText = formatCurrency(totals.sales);
+            document.getElementById('totalOutputVATCell').innerText = formatCurrency(totals.outputVat);
+            document.getElementById('totalExpensesCell').innerText = formatCurrency(totals.expenses);
+            document.getElementById('totalInputVATCell').innerText = formatCurrency(totals.inputVat);
+            
+            const profitCell = document.getElementById('totalProfitCell');
+            profitCell.innerText = formatCurrency(totals.profit);
+            profitCell.className = `px-6 py-4 text-right font-extrabold ${totals.profit < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`;
+
+            document.getElementById('totalKRACell').innerText = formatCurrency(totals.kra);
+            document.getElementById('totalCollectionCell').innerText = formatCurrency(totals.collection);
+
+            // Profit percentage calculation
+            const profitPercentage = totals.sales > 0 ? ((totals.profit / totals.sales) * 100).toFixed(2) : '0.00';
+            document.getElementById('profitPercentageCell').innerText = `${profitPercentage}%`;
+        }
+
+        // Set reporting period: actuals vs include projections
+        function setReportingPeriod(mode) {
+            reportingMode = mode;
+            
+            const btnActuals = document.getElementById('btnActualsOnly');
+            const btnAll = document.getElementById('btnAllMonths');
+
+            if (mode === 'actuals') {
+                btnActuals.className = "px-3 py-1.5 rounded-md text-xs font-semibold transition-all shadow-sm bg-white dark:bg-slate-700 text-brand-600 dark:text-brand-400";
+                btnAll.className = "px-3 py-1.5 rounded-md text-xs font-semibold transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200";
+            } else {
+                btnAll.className = "px-3 py-1.5 rounded-md text-xs font-semibold transition-all shadow-sm bg-white dark:bg-slate-700 text-brand-600 dark:text-brand-400";
+                btnActuals.className = "px-3 py-1.5 rounded-md text-xs font-semibold transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200";
+            }
+
+            renderLedgerTable();
+            updateKPIs();
+            updateCharts();
+        }
+
+        // Add dynamically calculated Month rows manually if needed
+        function addNewMonthRow() {
+            const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+            const years = [26, 27];
+            
+            // Predict next month label based on latest active month
+            const lastMonthLabel = activeLedger[activeLedger.length - 1].month;
+            const parts = lastMonthLabel.split('-');
+            const currentMonthIdx = months.indexOf(parts[0]);
+            let targetMonthIdx = (currentMonthIdx + 1) % 12;
+            let targetYear = parseInt(parts[1]);
+            if (targetMonthIdx === 0) {
+                targetYear += 1;
+            }
+
+            const newMonthStr = `${months[targetMonthIdx]}-${targetYear}`;
+
+            activeLedger.push({
+                month: newMonthStr,
+                sales: 5000000,
+                outputVat: 800000,
+                expenses: 4500000,
+                inputVat: 200000,
+                profit: 500000,
+                kra: 450000,
+                collection: 4800000,
+                type: 'actual'
+            });
+
+            renderLedgerTable();
+            updateKPIs();
+            updateCharts();
+        }
+
+        // Reset to core standard layout data from image_3a095b.png
+        function resetLedgerData() {
+            activeLedger = JSON.parse(JSON.stringify(BASE_ACTUALS_DATA));
+            renderLedgerTable();
+            updateKPIs();
+            updateCharts();
+        }
+
+        // Delete explicit row
+        function deleteLedgerRow(index) {
+            if (activeLedger.length <= 1) return;
+            activeLedger.splice(index, 1);
+            renderLedgerTable();
+            updateKPIs();
+            updateCharts();
+        }
+
+        // Refresh dynamic KPI indicators
+        function updateKPIs() {
+            let dataToSum = [...activeLedger];
+            if (reportingMode === 'all') {
+                dataToSum = [...activeLedger, ...PROJECTIONS_DATA];
+            }
+
+            const totals = dataToSum.reduce((acc, row) => {
+                acc.sales += row.sales;
+                acc.expenses += row.expenses;
+                acc.profit += row.profit;
+                acc.kra += row.kra;
+                acc.collection += row.collection;
+                acc.outputVat += row.outputVat;
+                acc.inputVat += row.inputVat;
+                return acc;
+            }, { sales: 0, expenses: 0, profit: 0, kra: 0, collection: 0, outputVat: 0, inputVat: 0 });
+
+            // Display standard KPIs
+            document.getElementById('kpiSales').innerText = `KES ${formatCurrency(totals.sales)}`;
+            document.getElementById('kpiExpenses').innerText = `KES ${formatCurrency(totals.expenses)}`;
+            document.getElementById('kpiProfit').innerText = `KES ${formatCurrency(totals.profit)}`;
+            document.getElementById('kpiKRA').innerText = `KES ${formatCurrency(totals.kra)}`;
+            document.getElementById('kpiCollection').innerText = `${(totals.collection / 1000000).toFixed(2)}M`;
+
+            const profitPercentage = totals.sales > 0 ? ((totals.profit / totals.sales) * 100).toFixed(2) : '0.00';
+            document.getElementById('kpiProfitMargin').innerText = `${profitPercentage}%`;
+
+            // Presenter Mode values sync
+            document.getElementById('presTotalSales').innerText = `KES ${(totals.sales / 1000000).toFixed(1)}M`;
+            document.getElementById('presTotalProfit').innerText = `KES ${(totals.profit / 1000000).toFixed(1)}M`;
+            document.getElementById('presProfitMargin').innerText = `${profitPercentage}% Profit Margin`;
+            document.getElementById('presTotalKRA').innerText = `KES ${(totals.kra / 1000000).toFixed(1)}M`;
+
+            // Doughnut breakdowns sync
+            document.getElementById('avgOutputVAT').innerText = `KES ${formatCurrency(totals.outputVat / dataToSum.length)}`;
+            document.getElementById('avgInputVAT').innerText = `KES ${formatCurrency(totals.inputVat / dataToSum.length)}`;
+        }
+
+        // Draw the visualization analytics
+        function initCharts() {
+            const ctxSales = document.getElementById('salesExpensesChart').getContext('2d');
+            const ctxVat = document.getElementById('vatDoughnutChart').getContext('2d');
+            const ctxPresenter = document.getElementById('presenterChart').getContext('2d');
+
+            const isDark = document.documentElement.classList.contains('dark');
+            const gridColor = isDark ? '#334155' : '#f1f5f9';
+            const textHeadingColor = isDark ? '#f8fafc' : '#0f172a';
+
+            // Sales vs Expenses Line Chart
+            salesChart = new Chart(ctxSales, {
+                type: 'bar',
+                data: getChartDataStructure(),
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: {
+                                color: textHeadingColor,
+                                font: { family: 'Plus Jakarta Sans', weight: '600' }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: 'transparent' },
+                            ticks: { color: isDark ? '#94a3b8' : '#64748b' }
+                        },
+                        y: {
+                            grid: { color: gridColor },
+                            ticks: { color: isDark ? '#94a3b8' : '#64748b' }
+                        }
+                    }
+                }
+            });
+
+            // VAT breakdown doughnut chart
+            vatChart = new Chart(ctxVat, {
+                type: 'doughnut',
+                data: getVatChartDataStructure(),
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                color: textHeadingColor,
+                                font: { family: 'Plus Jakarta Sans', weight: '600' }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Presenter full visual line chart
+            presenterChart = new Chart(ctxPresenter, {
+                type: 'line',
+                data: getChartDataStructure(),
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: { color: '#ffffff', font: { family: 'Plus Jakarta Sans', weight: '600' } }
+                        }
+                    },
+                    scales: {
+                        x: { grid: { color: 'transparent' }, ticks: { color: '#94a3b8' } },
+                        y: { grid: { color: '#1e293b' }, ticks: { color: '#94a3b8' } }
+                    }
+                }
+            });
+        }
+
+        // Generate dynamic chart structures
+        function getChartDataStructure() {
+            let labelList = activeLedger.map(r => r.month);
+            let salesValues = activeLedger.map(r => r.sales);
+            let expenseValues = activeLedger.map(r => r.expenses);
+            let profitValues = activeLedger.map(r => r.profit);
+
+            return {
+                labels: labelList,
+                datasets: [
+                    {
+                        label: 'Gross Sales',
+                        data: salesValues,
+                        backgroundColor: 'rgba(2, 132, 199, 0.85)',
+                        borderColor: '#0284c7',
+                        borderWidth: 2,
+                        borderRadius: 6
+                    },
+                    {
+                        label: 'Expenses',
+                        data: expenseValues,
+                        backgroundColor: 'rgba(244, 63, 94, 0.85)',
+                        borderColor: '#f43f5e',
+                        borderWidth: 2,
+                        borderRadius: 6
+                    },
+                    {
+                        label: 'Profit/Loss Margin',
+                        data: profitValues,
+                        type: 'line',
+                        borderColor: '#10b981',
+                        backgroundColor: 'rgba(16, 185, 129, 0.15)',
+                        borderWidth: 3,
+                        fill: true,
+                        tension: 0.3
+                    }
+                ]
+            };
+        }
+
+        function getVatChartDataStructure() {
+            let totalOutput = activeLedger.reduce((sum, r) => sum + r.outputVat, 0);
+            let totalInput = activeLedger.reduce((sum, r) => sum + r.inputVat, 0);
+
+            return {
+                labels: ['Output VAT Liabilities', 'Input VAT Claims Offset'],
+                datasets: [{
+                    data: [totalOutput, totalInput],
+                    backgroundColor: ['#0284c7', '#f59e0b'],
+                    borderWidth: 0,
+                    hoverOffset: 4
+                }]
+            };
+        }
+
+        // Recalculate and update charts on cell editing
+        function updateCharts() {
+            if (!salesChart || !vatChart || !presenterChart) return;
+
+            const salesData = getChartDataStructure();
+            const vatData = getVatChartDataStructure();
+
+            // Sync Main Bar
+            salesChart.data = salesData;
+            salesChart.update();
+
+            // Sync Doughnut
+            vatChart.data = vatData;
+            vatChart.update();
+
+            // Sync Presenter mode chart
+            presenterChart.data = salesData;
+            presenterChart.update();
+        }
+
+        // Toggle system theme modes (light vs dark)
+        function toggleDarkMode() {
+            document.documentElement.classList.toggle('dark');
+            // Refresh chart components to sync axis labels colors
+            if (salesChart && vatChart) {
+                salesChart.destroy();
+                vatChart.destroy();
+                presenterChart.destroy();
+                initCharts();
+            }
+        }
+
+        // Presentation Mode full UI handler
+        function togglePresenterMode() {
+            const panel = document.getElementById('presenterModePanel');
+            panel.classList.toggle('hidden');
+            panel.classList.toggle('flex');
+            
+            // Adjust full presentation mode window size and redraw chart accurately
+            setTimeout(() => {
+                if (presenterChart) {
+                    presenterChart.resize();
+                }
+            }, 100);
+        }
+
+        function goToSlide(slideNum) {
+            currentSlide = slideNum;
+            document.getElementById('currentSlideNum').innerText = currentSlide;
+
+            // Hide all slides
+            document.querySelectorAll('.slide-content').forEach(s => s.classList.add('hidden'));
+            // Show target slide
+            document.getElementById(`slide${slideNum}`).classList.remove('hidden');
+
+            // Sync slides markers indicators
+            document.getElementById('slideDot1').className = slideNum === 1 ? "w-2.5 h-2.5 rounded-full bg-brand-500 cursor-pointer" : "w-2.5 h-2.5 rounded-full bg-slate-600 cursor-pointer";
+            document.getElementById('slideDot2').className = slideNum === 2 ? "w-2.5 h-2.5 rounded-full bg-brand-500 cursor-pointer" : "w-2.5 h-2.5 rounded-full bg-slate-600 cursor-pointer";
+            document.getElementById('slideDot3').className = slideNum === 3 ? "w-2.5 h-2.5 rounded-full bg-brand-500 cursor-pointer" : "w-2.5 h-2.5 rounded-full bg-slate-600 cursor-pointer";
+        }
+
+        function nextSlide() {
+            let next = currentSlide + 1;
+            if (next > 3) next = 1;
+            goToSlide(next);
+        }
+
+        function prevSlide() {
+            let prev = currentSlide - 1;
+            if (prev < 1) prev = 3;
+            goToSlide(prev);
+        }
+
+        // Scroll helper function
+        function scrollToGrid() {
+            document.getElementById('rawGridSection').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // Export clean ledger CSV matching image_3a095b.png parameters
+        function exportToCSV() {
+            let csvContent = "data:text/csv;charset=utf-8,";
+            csvContent += "Month,Sales (KES),Output VAT (KES),Expenses (KES),Input VAT (KES),Profit / Loss (KES),KRA Tax (KES),Collection (KES)\r\n";
+
+            activeLedger.forEach(r => {
+                csvContent += `${r.month},${r.sales.toFixed(2)},${r.outputVat.toFixed(2)},${r.expenses.toFixed(2)},${r.inputVat.toFixed(2)},${r.profit.toFixed(2)},${r.kra.toFixed(2)},${r.collection.toFixed(2)}\r\n`;
+            });
+
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", "Apex_Financial_Ledger.csv");
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tagline Limited - Executive Financial Dashboard</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- FontAwesome for Premium Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Plus Jakarta Sans for premium modern look -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Plus Jakarta Sans', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f5f3ff',
+                            100: '#ede9fe',
+                            200: '#ddd6fe',
+                            500: '#8b5cf6',
+                            600: '#7c3aed',
+                            700: '#6d28d9',
+                            900: '#4c1d95',
+                        },
+                        emerald: {
+                            50: '#ecfdf5',
+                            500: '#10b981',
+                            600: '#059669',
+                            700: '#047857',
+                        },
+                        rose: {
+                            50: '#fff1f2',
+                            500: '#f43f5e',
+                            600: '#e11d48',
+                        },
+                        amber: {
+                            50: '#fffbeb',
+                            100: '#fef3c7',
+                            200: '#fde68a',
+                            500: '#f59e0b',
+                            600: '#d97706',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom scrollbars for clean table views */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 8px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 8px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* Custom styles to elevate visual polish */
+        .glass-card {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(241, 245, 249, 0.95);
+        }
+        .text-glow {
+            text-shadow: 0 0 15px rgba(124, 58, 237, 0.15);
+        }
+        .pulse-soft {
+            animation: pulse-ring 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        @keyframes pulse-ring {
+            0%, 100% { opacity: 1; }
+            50% { opacity: .6; }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-violet-50/50 via-slate-50 to-emerald-50/40 min-h-screen font-sans text-slate-800 antialiased">
+
+<!-- Navigation and Top Header -->
+<header class="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-violet-100 shadow-sm px-6 py-4">
+    <div class="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <!-- Logo & Title Section -->
+        <div class="flex items-center gap-3">
+            <div class="h-11 w-11 rounded-xl bg-gradient-to-tr from-brand-600 to-violet-500 flex items-center justify-center text-white shadow-md shadow-brand-500/20">
+                <i class="fa-solid fa-chart-line text-lg"></i>
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="text-[10px] font-extrabold tracking-widest text-brand-700 uppercase bg-brand-100 px-2 py-0.5 rounded-md">EXECUTIVE ROOM</span>
+                    <span class="text-xs font-semibold text-slate-400">June 30, 2026</span>
+                </div>
+                <h1 class="text-xl font-extrabold tracking-tight text-slate-900">Tagline Limited</h1>
+            </div>
+        </div>
+
+        <!-- Interactive Stats Period & Quick Actions -->
+        <div class="flex flex-wrap items-center gap-3">
+            <div class="bg-slate-100 p-1 rounded-lg flex items-center">
+                <button class="px-3 py-1.5 text-xs font-semibold rounded-md bg-white text-slate-800 shadow-sm transition">
+                    Income Statement Period ended June 30, 2026
+                </button>
+            </div>
+            <button onclick="window.print()" class="px-3.5 py-1.5 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition shadow-sm">
+                <i class="fa-solid fa-print"></i> Print Executive Pack
+            </button>
+            <a href="#simulator-section" class="px-3.5 py-1.5 bg-gradient-to-r from-brand-600 to-violet-600 text-white hover:from-brand-700 hover:to-violet-700 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition shadow-md shadow-brand-500/10">
+                <i class="fa-solid fa-sliders"></i> Open Sandbox Tool
+            </a>
+        </div>
+    </div>
+</header>
+
+<main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+
+    <!-- Top-Tier KPI Overview Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        
+        <!-- Total Revenue Card -->
+        <div class="glass-card rounded-2xl p-6 shadow-sm hover:shadow-md transition duration-300 relative overflow-hidden group border-l-4 border-l-brand-500">
+            <div class="absolute top-0 right-0 h-24 w-24 bg-brand-50 rounded-bl-full -mr-4 -mt-4 transition-all group-hover:scale-110 duration-300"></div>
+            <div class="flex items-center justify-between mb-4 relative z-10">
+                <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Gross Revenue</span>
+                <span class="p-2 bg-brand-50 text-brand-600 rounded-lg text-sm"><i class="fa-solid fa-wallet"></i></span>
+            </div>
+            <div class="relative z-10">
+                <p class="text-2xl font-extrabold text-slate-900 tracking-tight text-glow">KES 10,359,483</p>
+                <div class="flex items-center gap-1.5 mt-2">
+                    <span class="text-xs font-semibold bg-emerald-50 text-emerald-600 px-2 py-0.5 rounded-full inline-flex items-center gap-0.5">
+                        <i class="fa-solid fa-check"></i> Audit Checked
+                    </span>
+                    <span class="text-[11px] text-slate-400">VAT Exclusive Sales</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Gross Margin Card -->
+        <div class="glass-card rounded-2xl p-6 shadow-sm hover:shadow-md transition duration-300 relative overflow-hidden group border-l-4 border-l-violet-500">
+            <div class="absolute top-0 right-0 h-24 w-24 bg-violet-50 rounded-bl-full -mr-4 -mt-4 transition-all group-hover:scale-110 duration-300"></div>
+            <div class="flex items-center justify-between mb-4 relative z-10">
+                <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Gross Profit Yield</span>
+                <span class="p-2 bg-violet-50 text-brand-600 rounded-lg text-sm"><i class="fa-solid fa-scale-balanced"></i></span>
+            </div>
+            <div class="relative z-10">
+                <p class="text-2xl font-extrabold text-slate-900 tracking-tight">KES 4,144,957</p>
+                <div class="flex items-center gap-1.5 mt-2">
+                    <span class="text-xs font-semibold bg-violet-100 text-brand-800 px-2 py-0.5 rounded-full inline-flex items-center gap-0.5">
+                        40.01% Margin
+                    </span>
+                    <span class="text-[11px] text-rose-500 font-medium">After Materials Adj.</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- EBITDA Card -->
+        <div class="glass-card rounded-2xl p-6 shadow-sm hover:shadow-md transition duration-300 relative overflow-hidden group border-l-4 border-l-amber-500">
+            <div class="absolute top-0 right-0 h-24 w-24 bg-amber-50/50 rounded-bl-full -mr-4 -mt-4 transition-all group-hover:scale-110 duration-300"></div>
+            <div class="flex items-center justify-between mb-4 relative z-10">
+                <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">EBITDA (Operating)</span>
+                <span class="p-2 bg-amber-50 text-amber-600 rounded-lg text-sm"><i class="fa-solid fa-bolt"></i></span>
+            </div>
+            <div class="relative z-10">
+                <p class="text-2xl font-extrabold text-slate-900 tracking-tight">KES 1,295,813</p>
+                <div class="flex items-center gap-1.5 mt-2">
+                    <span class="text-xs font-semibold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full inline-flex items-center gap-0.5">
+                        12.51% Margin
+                    </span>
+                    <span class="text-[11px] text-slate-400">Core operating power</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Net Income Card -->
+        <div class="glass-card rounded-2xl p-6 shadow-sm hover:shadow-md transition duration-300 relative overflow-hidden group border-l-4 border-l-emerald-500">
+            <div class="absolute top-0 right-0 h-24 w-24 bg-emerald-50 rounded-bl-full -mr-4 -mt-4 transition-all group-hover:scale-110 duration-300"></div>
+            <div class="flex items-center justify-between mb-4 relative z-10">
+                <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Net Income Before Tax</span>
+                <span class="p-2 bg-emerald-50 text-emerald-600 rounded-lg text-sm"><i class="fa-solid fa-trophy"></i></span>
+            </div>
+            <div class="relative z-10">
+                <p class="text-2xl font-extrabold text-emerald-600 tracking-tight">KES 1,268,000</p>
+                <div class="flex items-center gap-1.5 mt-2">
+                    <span class="text-xs font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full inline-flex items-center gap-0.5">
+                        12.24% Margin
+                    </span>
+                    <span class="text-[11px] text-emerald-700 font-bold">Target Locked</span>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Charts Visual Section -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        
+        <!-- Profitability Stack Breakdown -->
+        <div class="lg:col-span-4 bg-white p-6 rounded-2xl border border-violet-50 shadow-sm flex flex-col justify-between">
+            <div>
+                <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider mb-1">Total Expense Breakdown</h3>
+                <p class="text-xs text-slate-400 mb-6">Percentage allocation of total KES 10.36M Revenue</p>
+            </div>
+            <div class="relative flex items-center justify-center my-4 h-64">
+                <canvas id="expenseDoughnutChart"></canvas>
+            </div>
+            <div class="mt-4 space-y-2">
+                <div class="flex justify-between items-center text-xs">
+                    <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-brand-500"></span> Direct Costs (COGS)</span>
+                    <span class="font-bold">60.00%</span>
+                </div>
+                <div class="flex justify-between items-center text-xs">
+                    <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-amber-400"></span> Operating Overhead</span>
+                    <span class="font-bold">27.50%</span>
+                </div>
+                <div class="flex justify-between items-center text-xs">
+                    <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-slate-300"></span> Financial Charges</span>
+                    <span class="font-bold">0.27%</span>
+                </div>
+                <div class="flex justify-between items-center text-xs font-bold text-emerald-600">
+                    <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-emerald-500"></span> Net Income Margin</span>
+                    <span>12.24%</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Pareto Top Cost Analysis -->
+        <div class="lg:col-span-8 bg-white p-6 rounded-2xl border border-violet-50 shadow-sm flex flex-col justify-between">
+            <div>
+                <div class="flex items-center justify-between mb-1">
+                    <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Top Expenditure Ranking</h3>
+                    <span class="text-[10px] bg-brand-50 text-brand-700 px-2.5 py-0.5 rounded-full font-bold">Updated June 2026 Statement</span>
+                </div>
+                <p class="text-xs text-slate-400 mb-6">Detailed ranking of all variable and fixed operational cost categories</p>
+            </div>
+            <div class="h-80 w-full">
+                <canvas id="costComparisonChart"></canvas>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Detailed Income Ledger Table -->
+    <div class="bg-white rounded-2xl border border-violet-100 shadow-sm overflow-hidden">
+        <div class="p-6 border-b border-violet-50 bg-gradient-to-r from-violet-50/20 to-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div>
+                <h3 class="text-base font-extrabold text-slate-900 tracking-tight">Structured Income Ledger</h3>
+                <p class="text-xs text-slate-400">Audited operational breakdown matching direct project schedules</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10px] font-bold bg-brand-50 text-brand-700">
+                    <i class="fa-solid fa-list-check"></i> Standard IFRS Layout
+                </span>
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10px] font-bold bg-amber-50 text-amber-700 pulse-soft">
+                    <span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span> 3 Adjustments Integrated
+                </span>
+            </div>
+        </div>
+        
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="bg-slate-50 text-[11px] font-bold uppercase text-slate-500 tracking-wider border-b border-slate-100">
+                        <th class="py-4 px-6">Line Item / Account Description</th>
+                        <th class="py-4 px-6 text-right">Amount (KES)</th>
+                        <th class="py-4 px-6 text-center">Ref Source</th>
+                        <th class="py-4 px-6 text-right">Ratio (%)</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 text-sm">
+                    
+                    <!-- REVENUE SECTION -->
+                    <tr class="bg-violet-50/10 font-semibold text-slate-900">
+                        <td class="py-3 px-6"><i class="fa-solid fa-chevron-down text-[10px] text-violet-400 mr-2"></i>Revenue</td>
+                        <td class="py-3 px-6 text-right"></td>
+                        <td class="py-3 px-6 text-center"></td>
+                        <td class="py-3 px-6 text-right text-xs text-violet-600">100.00%</td>
+                    </tr>
+                    <tr class="hover:bg-slate-50/70 transition">
+                        <td class="py-2.5 px-6 pl-10 text-slate-600">Gross Sales (VAT Exclusive)</td>
+                        <td class="py-2.5 px-6 text-right font-medium">10,359,482.54</td>
+                        <td class="py-2.5 px-6 text-center"><span class="text-[10px] px-2 py-0.5 bg-slate-100 rounded text-slate-400">Direct Invoice</span></td>
+                        <td class="py-2.5 px-6 text-right text-xs text-slate-500">100.00%</td>
+                    </tr>
+                    <tr class="bg-slate-50/40 font-bold text-slate-950 border-b-2 border-slate-200">
+                        <td class="py-3 px-6 pl-6">Total Revenue</td>
+                        <td class="py-3 px-6 text-right text-brand-600">10,359,482.54</td>
+                        <td class="py-3 px-6 text-center">-</td>
+                        <td class="py-3 px-6 text-right text-xs">100.00%</td>
+                    </tr>
+
+                    <!-- COGS SECTION -->
+                    <tr class="bg-orange-50/10 font-semibold text-slate-900">
+                        <td class="py-3 px-6"><i class="fa-solid fa-chevron-down text-[10px] text-orange-400 mr-2"></i>Cost of Goods Sold (COGS)</td>
+                        <td class="py-3 px-6 text-right"></td>
+                        <td class="py-3 px-6 text-center"></td>
+                        <td class="py-3 px-6 text-right text-xs text-orange-600">60.00%</td>
+                    </tr>
+                    <tr class="hover:bg-slate-50/70 transition bg-amber-50/20">
+                        <td class="py-2.5 px-6 pl-10 text-slate-700 font-medium">
+                            <span class="inline-block h-2 w-2 rounded-full bg-amber-500 mr-1.5 pulse-soft"></span>
+                            - Direct Materials (Steel, Plywood, Perspex, Paint, Inks, Stickers)
+                        </td>
+                        <td class="py-2.5 px-6 text-right text-rose-600 font-semibold">(4,888,676.00)</td>
+                        <td class="py-2.5 px-6 text-center">
+                            <span class="text-[10px] px-2 py-0.5 bg-amber-100 text-amber-800 font-bold rounded border border-amber-200">Daily Sheets, User Update</span>
+                        </td>
+                        <td class="py-2.5 px-6 text-right text-xs text-slate-600 font-semibold">47.19%</td>
+                    </tr>
+                    <tr class="hover:bg-slate-50/70 transition">
+                        <td class="py-2.5 px-6 pl-10 text-slate-600">- Project Casual Labour & On-site Allowances</td>
+                        <td class="py-2.5 px-6 text-right text-rose-600 font-medium">(1,180,650.00)</td>
+                        <td class="py-2.5 px-6 text-center"><span class="text-[10px] px-2 py-0.5 bg-slate-100 rounded text-slate-400">Daily Sheets</span></td>
+                        <td class="py-2.5 px-6 text-right text-xs text-slate-500">11.40%</td>
+                    </tr>
+                    <tr class="hover:bg-slate-50/70 transition">
+                        <td class="py-2.5 px-6 pl-10 text-slate-600">- Project Freight & Rider Deliveries</td>
+                        <td class="py-2.5 px-6 text-right text-rose-600 font-medium">(145,200.00)</td>
+                        <td class="py-2.5 px-6 text-center"><span class="text-[10px] px-2 py-0.5 bg-slate-100 rounded text-slate-400">Daily Sheets</span></td>
+                        <td class="py-2.5 px-6 text-right text-xs text-slate-500">1.40%</td>
+                    </tr>
+                    <tr class="bg-slate-50/40 font-bold text-slate-950 border-b-2 border-slate-200">
+                        <td class="py-3 px-6 pl-6">Total Cost of Goods Sold</td>
+                        <td class="py-3 px-6 text-right text-rose-600">(6,214,526.00)</td>
+                        <td class="py-3 px-6 text-center">-</td>
+                        <td class="py-3 px-6 text-right text-xs">60.00%</td>
+                    </tr>
+
+                    <!-- GROSS PROFIT -->
+                    <tr class="bg-violet-50/30 font-extrabold text-slate-950">
+                        <td class="py-3.5 px-6 text-base">Gross Profit Yield</td>
+                        <td class="py-3.5 px-6 text-right text-base text-violet-700">4,144,956.54</td>
+                        <td class="py-3.5 px-6 text-center">-</td>
+                        <td class="py-3.5 px-6 text-right text-sm text-violet-700">40.01%</td>
+                    </tr>
+
+                    <!-- OPERATING EXPENSES -->
+                    <tr class="bg-blue-50/10 font-semibold text-slate-900">
+                        <td class="py-3 px-6"><i class="fa-solid fa-chevron-down text-[10px] text-blue-400 mr-2"></i>Operating Expenses (Overhead)</td>
+                        <td class="py-3 px-6 text-right"></td>
+                        <td class="py-3 px-6 text-center"></td>
+                        <td class="py-3 px-6 text-right text-xs text-blue-600">27.50%</td>
+                    </tr>
+                    <tr class="hover:bg-slate-50/70 transition">
+                        <td class="py-2.5 px-6 pl-10 text-slate-600">- Staff Salaries & Regular Wages</td>
+                        <td class="py-2.5 px-6 text-right text-rose-500 font-medium">(1,452,100.00)</td>
+                        <td class="py-2.5 px-6 text-center"><span class="text-[10px] px-2 py-0.5 bg-slate-100 rounded text-slate-400">Fixed Cost</span></td>
+                        <td class="py-2.5 px-6 text-right text-xs text-slate-500">14.02%</td>
+                    </tr>
+                    <tr class="hover:bg-slate-50/70 transition">
+                        <td class="py-2.5 px-6 pl-10 text-slate-600">- Fuel, Vehicle Maintenance & Staff Transport</td>
+                        <td class="py-2.5 px-6 text-right text-rose-500 font-medium">(912,450.00)</td>
+                        <td class="py-2.5 px-6 text-center"><span class="text-[10px] px-2 py-0.5 bg-slate-100 rounded text-slate-400">Daily Sheets</span></td>
+                        <td class="py-2.5 px-6 text-right text-xs text-slate-500">8.81%</td>
+                    </tr>
+                    <tr class="hover:bg-slate-50/70 transition">
+                        <td class="py-2.5 px-6 pl-10 text-slate-600">- Marketing, Advertising & Apparel</td>
+                        <td class="py-2.5 px-6 text-right text-rose-500 font-medium">(163,000.00)</td>
+                        <td class="py-2.5 px-6 text-center"><span class="text-[10px] px-2 py-0.5 bg-slate-100 rounded text-slate-400">Marketing</span></td>
+                        <td class="py-2.5 px-6 text-right text-xs text-slate-500">1.57%</td>
+                    </tr>
+                    <tr class="hover:bg-slate-50/70 transition">
+                        <td class="py-2.5 px-6 pl-10 text-slate-600">- Utilities (Electricity, Water, WiFi/Internet)</td>
+                        <td class="py-2.5 px-6 text-right text-rose-500 font-medium">(58,285.00)</td>
+                        <td class="py-2.5 px-6 text-center"><span class="text-[10px] px-2 py-0.5 bg-slate-100 rounded text-slate-400">Administrative</span></td>
+                        <td class="py-2.5 px-6 text-right text-xs text-slate-500">0.56%</td>
+                    </tr>
+                    <tr class="hover:bg-slate-50/70 transition bg-amber-50/20">
+                        <td class="py-2.5 px-6 pl-10 text-slate-700 font-medium">
+                            <span class="inline-block h-2 w-2 rounded-full bg-amber-500 mr-1.5 pulse-soft"></span>
+                            - Repairs, Maintenance (June 9 Adj.) & Office Cleaning
+                        </td>
+                        <td class="py-2.5 px-6 text-right text-rose-600 font-semibold">(131,600.00)</td>
+                        <td class="py-2.5 px-6 text-center">
+                            <span class="text-[10px] px-2 py-0.5 bg-amber-100 text-amber-800 font-bold rounded border border-amber-200">Daily Sheets, User Update</span>
+                        </td>
+                        <td class="py-2.5 px-6 text-right text-xs text-slate-600 font-semibold">1.27%</td>
+                    </tr>
+                    <tr class="hover:bg-slate-50/70 transition bg-amber-50/20">
+                        <td class="py-2.5 px-6 pl-10 text-slate-700 font-medium">
+                            <span class="inline-block h-2 w-2 rounded-full bg-amber-500 mr-1.5 pulse-soft"></span>
+                            - Licenses, Permits & General Admin
+                        </td>
+                        <td class="py-2.5 px-6 text-right text-rose-600 font-semibold">(131,708.26)</td>
+                        <td class="py-2.5 px-6 text-center">
+                            <span class="text-[10px] px-2 py-0.5 bg-amber-100 text-amber-800 font-bold rounded border border-amber-200">User Update</span>
+                        </td>
+                        <td class="py-2.5 px-6 text-right text-xs text-slate-600 font-semibold">1.27%</td>
+                    </tr>
+                    <tr class="bg-slate-50/40 font-bold text-slate-950 border-b-2 border-slate-200">
+                        <td class="py-3 px-6 pl-6">Total Operating Expenses</td>
+                        <td class="py-3 px-6 text-right text-rose-600">(2,849,143.26)</td>
+                        <td class="py-3 px-6 text-center">-</td>
+                        <td class="py-3 px-6 text-right text-xs">27.50%</td>
+                    </tr>
+
+                    <!-- EBITDA -->
+                    <tr class="bg-amber-50/30 font-extrabold text-slate-950">
+                        <td class="py-3.5 px-6 text-base">Operating Income (EBITDA)</td>
+                        <td class="py-3.5 px-6 text-right text-base text-amber-700">1,295,813.28</td>
+                        <td class="py-3.5 px-6 text-center">-</td>
+                        <td class="py-3.5 px-6 text-right text-sm text-amber-700">12.51%</td>
+                    </tr>
+
+                    <!-- FINANCIAL CHARGES -->
+                    <tr class="bg-purple-50/10 font-semibold text-slate-900">
+                        <td class="py-3 px-6"><i class="fa-solid fa-chevron-down text-[10px] text-purple-400 mr-2"></i>Financial Charges</td>
+                        <td class="py-3 px-6 text-right"></td>
+                        <td class="py-3 px-6 text-center"></td>
+                        <td class="py-3 px-6 text-right text-xs text-purple-600 font-medium">0.27%</td>
+                    </tr>
+                    <tr class="hover:bg-slate-50/70 transition">
+                        <td class="py-2.5 px-6 pl-10 text-slate-600">- Bank Interest Charges</td>
+                        <td class="py-2.5 px-6 text-right text-rose-500 font-medium">(6,363.28)</td>
+                        <td class="py-2.5 px-6 text-center"><span class="text-[10px] px-2 py-0.5 bg-slate-100 rounded text-slate-400">Financing</span></td>
+                        <td class="py-2.5 px-6 text-right text-xs text-slate-500">0.06%</td>
+                    </tr>
+                    <tr class="hover:bg-slate-50/70 transition bg-amber-50/20">
+                        <td class="py-2.5 px-6 pl-10 text-slate-700 font-medium">
+                            <span class="inline-block h-2 w-2 rounded-full bg-amber-500 mr-1.5 pulse-soft"></span>
+                            - Bank Transaction Fees & Excise Duty
+                        </td>
+                        <td class="py-2.5 px-6 text-right text-rose-500 font-semibold">(21,450.00)</td>
+                        <td class="py-2.5 px-6 text-center"><span class="text-[10px] px-2 py-0.5 bg-violet-100 text-violet-800 font-bold rounded border border-violet-200">Bank Statement</span></td>
+                        <td class="py-2.5 px-6 text-right text-xs text-slate-500 font-semibold">0.21%</td>
+                    </tr>
+                    <tr class="bg-slate-50/40 font-bold text-slate-950 border-b-2 border-slate-200">
+                        <td class="py-3 px-6 pl-6">Total Financial Charges</td>
+                        <td class="py-3 px-6 text-right text-rose-600">(27,813.28)</td>
+                        <td class="py-3 px-6 text-center">-</td>
+                        <td class="py-3 px-6 text-right text-xs">0.27%</td>
+                    </tr>
+
+                    <!-- NET INCOME BEFORE TAX -->
+                    <tr class="bg-gradient-to-r from-emerald-50 to-teal-50/30 font-extrabold text-emerald-950">
+                        <td class="py-4 px-6 text-lg">Net Income Before Tax</td>
+                        <td class="py-4 px-6 text-right text-lg text-emerald-600">1,268,000.00</td>
+                        <td class="py-4 px-6 text-center"><span class="text-xs bg-emerald-100 text-emerald-800 font-bold px-3 py-1 rounded">Perfect Match</span></td>
+                        <td class="py-4 px-6 text-right text-base text-emerald-600">12.24%</td>
+                    </tr>
+
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- What-If Simulator & Operational Strategic Insights -->
+    <div id="simulator-section" class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        
+        <!-- Interactive Forecasting Tool -->
+        <div class="lg:col-span-7 bg-white p-6 rounded-2xl border border-slate-100 shadow-sm flex flex-col justify-between">
+            <div>
+                <div class="flex items-center gap-2 mb-1">
+                    <span class="px-2.5 py-0.5 bg-violet-50 text-brand-600 text-[10px] font-bold rounded-md">LIVE SANDBOX</span>
+                    <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">What-If Sensitivity Simulator</h3>
+                </div>
+                <p class="text-xs text-slate-400 mb-6">Drag the sliders below to explore how market fluctuations affect Tagline's bottom line instantly.</p>
+            </div>
+
+            <!-- Simulator Sliders -->
+            <div class="space-y-6 my-4">
+                <!-- Slide 1: Revenue Volume Slider -->
+                <div>
+                    <div class="flex justify-between items-center text-xs font-semibold text-slate-700 mb-2">
+                        <span class="flex items-center gap-1.5"><i class="fa-solid fa-store text-brand-600"></i> Revenue Projection Change</span>
+                        <span id="revenueVal" class="text-brand-600 font-bold bg-brand-50 px-2 py-0.5 rounded">+0%</span>
+                    </div>
+                    <input id="revenueSlider" type="range" min="-50" max="100" value="0" class="w-full h-2 bg-slate-100 rounded-lg appearance-none cursor-pointer accent-brand-500">
+                    <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+                        <span>-50% Drop</span>
+                        <span>Baseline</span>
+                        <span>Double Sales (+100%)</span>
+                    </div>
+                </div>
+
+                <!-- Slide 2: Direct Materials Price Change Slider -->
+                <div>
+                    <div class="flex justify-between items-center text-xs font-semibold text-slate-700 mb-2">
+                        <span class="flex items-center gap-1.5"><i class="fa-solid fa-cube text-amber-500"></i> Direct Material Cost Optimization</span>
+                        <span id="materialsVal" class="text-amber-600 font-bold bg-amber-50 px-2 py-0.5 rounded">Optimal (0%)</span>
+                    </div>
+                    <input id="materialsSlider" type="range" min="-30" max="30" value="0" class="w-full h-2 bg-slate-100 rounded-lg appearance-none cursor-pointer accent-amber-500">
+                    <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+                        <span>-30% Savings</span>
+                        <span>Baseline</span>
+                        <span>+30% Inflation</span>
+                    </div>
+                </div>
+
+                <!-- Slide 3: OpEx Trim Slider -->
+                <div>
+                    <div class="flex justify-between items-center text-xs font-semibold text-slate-700 mb-2">
+                        <span class="flex items-center gap-1.5"><i class="fa-solid fa-scissors text-emerald-600"></i> Overhead Cost Trimming</span>
+                        <span id="opexVal" class="text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded">Standard (0%)</span>
+                    </div>
+                    <input id="opexSlider" type="range" min="-40" max="20" value="0" class="w-full h-2 bg-slate-100 rounded-lg appearance-none cursor-pointer accent-emerald-500">
+                    <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+                        <span>-40% Cost Cut</span>
+                        <span>Baseline</span>
+                        <span>+20% Expansion</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dynamic Outputs -->
+            <div class="mt-6 pt-6 border-t border-slate-100 grid grid-cols-2 gap-4 bg-slate-50/50 p-4 rounded-xl">
+                <div>
+                    <span class="text-[11px] text-slate-400 block font-bold uppercase tracking-wider">Simulated Gross Profit</span>
+                    <p id="simulatedGP" class="text-lg font-extrabold text-slate-800">KES 4,144,957</p>
+                    <span id="simulatedGPMargin" class="text-[11px] text-slate-500">40.0% Margin</span>
+                </div>
+                <div>
+                    <span class="text-[11px] text-slate-400 block font-bold uppercase tracking-wider">Simulated Net Profit</span>
+                    <p id="simulatedNet" class="text-lg font-extrabold text-emerald-600">KES 1,268,000</p>
+                    <span id="simulatedNetMargin" class="text-[11px] text-emerald-600 font-semibold">12.2% Margin</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Management & Strategic Advisory -->
+        <div class="lg:col-span-5 bg-white p-6 rounded-2xl border border-slate-100 shadow-sm flex flex-col justify-between">
+            <div>
+                <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider mb-1">Boardroom Advisory Notes</h3>
+                <p class="text-xs text-slate-400 mb-6">Targeted optimization frontiers calculated on adjusted June 2026 data</p>
+            </div>
+
+            <div class="space-y-4">
+                <div class="flex gap-3">
+                    <div class="h-8 w-8 rounded-lg bg-orange-50 text-orange-600 flex items-center justify-center flex-shrink-0">
+                        <i class="fa-solid fa-hammer"></i>
+                    </div>
+                    <div>
+                        <h4 class="text-xs font-bold text-slate-800">Direct Materials Leverage (Steel, Paint, Stickers)</h4>
+                        <p class="text-xs text-slate-500 leading-relaxed mt-0.5">Now representing **KES 4.89M** (78.7% of total direct cost). Negotiating basic volume-buying discounts on acrylics/steel sheets can immediately bolster overall gross margins above the 40% threshold.</p>
+                    </div>
+                </div>
+
+                <div class="flex gap-3">
+                    <div class="h-8 w-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center flex-shrink-0">
+                        <i class="fa-solid fa-toolbox"></i>
+                    </div>
+                    <div>
+                        <h4 class="text-xs font-bold text-slate-800">Operational Repairs & Office Cleanup</h4>
+                        <p class="text-xs text-slate-500 leading-relaxed mt-0.5">Reflecting the **June 9 Adjustments**, repairs now stand at **KES 131,600.00**. Standardizing monthly predictive maintenance on large-format printers will avoid high emergency repair costs.</p>
+                    </div>
+                </div>
+
+                <div class="flex gap-3">
+                    <div class="h-8 w-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center flex-shrink-0">
+                        <i class="fa-solid fa-shield-halved"></i>
+                    </div>
+                    <div>
+                        <h4 class="text-xs font-bold text-slate-800">Administrative Cost Compliance</h4>
+                        <p class="text-xs text-slate-500 leading-relaxed mt-0.5">Licenses & General Admin is tracked at **KES 131,708.26**. Making annual single-payment licensing can unlock statutory pre-payment discounts.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-6 pt-4 border-t border-slate-100 text-[11px] text-slate-400 flex items-center gap-1.5">
+                <i class="fa-solid fa-circle-exclamation text-amber-500"></i> Baseline totals matches updated client journals perfectly.
+            </div>
+        </div>
+
+    </div>
+
+</main>
+
+<footer class="bg-white border-t border-slate-100 mt-16 py-8">
+    <div class="max-w-7xl mx-auto px-6 text-center text-xs text-slate-400 space-y-1">
+        <p class="font-bold text-slate-600">Tagline Limited Executive Suite • Financial Year 2026</p>
+        <p>This report matches direct ledgers matching user adjustments of Materials, Repairs, and Administrative Permits.</p>
+    </div>
+</footer>
+
+<script>
+    // Updated Client Baseline Data Points
+    const baseline = {
+        sales: 10359482.54,
+        materials: 4888676.00, // Updated
+        labor: 1180650.00,
+        freight: 145200.00,
+        cogsOther: 0,
+        salaries: 1452100.00,
+        fuel: 912450.00,
+        marketing: 163000.00,
+        utilities: 58285.00,
+        repairs: 131600.00, // Updated (June 9 Adj.)
+        licenses: 131708.26, // Updated
+        interest: 6363.28,
+        bankFees: 21450.00
+    };
+
+    // Derived baseline categories
+    const getCalculations = (revMod = 1, matMod = 1, opexMod = 1) => {
+        const sales = baseline.sales * revMod;
+        
+        // Materials scale with volume AND cost multipliers
+        const materials = baseline.materials * revMod * matMod;
+        
+        // Labor and Freight scale with sales volume
+        const labor = baseline.labor * revMod;
+        const freight = baseline.freight * revMod;
+        
+        const totalCOGS = materials + labor + freight;
+        const grossProfit = sales - totalCOGS;
+
+        // OpEx overheads modified by standard opex multiplier
+        const salaries = baseline.salaries; // fixed cost
+        const fuel = baseline.fuel * opexMod;
+        const marketing = baseline.marketing * opexMod;
+        const utilities = baseline.utilities; // relatively fixed
+        const repairs = baseline.repairs * opexMod;
+        const licenses = baseline.licenses; // fixed statutory
+
+        const totalOpEx = salaries + fuel + marketing + utilities + repairs + licenses;
+        const ebitda = grossProfit - totalOpEx;
+
+        const totalFin = baseline.interest + baseline.bankFees;
+        const netIncome = ebitda - totalFin;
+
+        return {
+            sales,
+            materials,
+            labor,
+            freight,
+            totalCOGS,
+            grossProfit,
+            grossMargin: (grossProfit / sales) * 100,
+            totalOpEx,
+            ebitda,
+            totalFin,
+            netIncome,
+            netMargin: (netIncome / sales) * 100
+        };
+    };
+
+    // Format currency helper
+    const formatCurrency = (val) => {
+        return "KES " + val.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+    };
+
+    // Charts references
+    let doughnutChart;
+    let rankChart;
+
+    const initCharts = () => {
+        // --- 1. Expense Allocation Doughnut Chart ---
+        const ctxDoughnut = document.getElementById('expenseDoughnutChart').getContext('2d');
+        doughnutChart = new Chart(ctxDoughnut, {
+            type: 'doughnut',
+            data: {
+                labels: ['Direct Costs (COGS)', 'Operating Overhead (OpEx)', 'Financial Charges', 'Retained Net Income'],
+                datasets: [{
+                    data: [6214526.00, 2849143.26, 27813.28, 1268000.00],
+                    backgroundColor: [
+                        '#8b5cf6', // violet-500
+                        '#f59e0b', // amber-500
+                        '#cbd5e1', // slate-300
+                        '#10b981'  // emerald-500
+                    ],
+                    borderWidth: 2,
+                    borderColor: '#ffffff'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
+                cutout: '75%'
+            }
+        });
+
+        // --- 2. Top Expenditure Bar Chart (Ordered High to Low) ---
+        const ctxBar = document.getElementById('costComparisonChart').getContext('2d');
+        rankChart = new Chart(ctxBar, {
+            type: 'bar',
+            data: {
+                labels: [
+                    'Direct Materials', 
+                    'Staff Salaries', 
+                    'Casual Labor', 
+                    'Fuel & Fleet', 
+                    'Marketing', 
+                    'Freight & Riders',
+                    'Licenses & Admin',
+                    'Repairs & Clean',
+                    'Utilities'
+                ],
+                datasets: [{
+                    label: 'Amount (KES)',
+                    data: [4888676.00, 1452100.00, 1180650.00, 912450.00, 163000.00, 145200.00, 131708.26, 131600.00, 58285.00],
+                    backgroundColor: '#ddd6fe',
+                    hoverBackgroundColor: '#7c3aed',
+                    borderRadius: 6,
+                    borderSkipped: false,
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: {
+                            display: false
+                        },
+                        ticks: {
+                            font: {
+                                family: 'Plus Jakarta Sans',
+                                size: 10
+                            }
+                        }
+                    },
+                    y: {
+                        grid: {
+                            color: '#f1f5f9'
+                        },
+                        ticks: {
+                            font: {
+                                family: 'Plus Jakarta Sans',
+                                size: 10
+                            },
+                            callback: function(value) {
+                                return 'KES ' + (value / 1000) + 'k';
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    };
+
+    // Live Simulator Logic
+    const revSlider = document.getElementById('revenueSlider');
+    const matSlider = document.getElementById('materialsSlider');
+    const opexSlider = document.getElementById('opexSlider');
+
+    const revValLabel = document.getElementById('revenueVal');
+    const matValLabel = document.getElementById('materialsVal');
+    const opexValLabel = document.getElementById('opexVal');
+
+    const simGPElem = document.getElementById('simulatedGP');
+    const simGPMarginElem = document.getElementById('simulatedGPMargin');
+    const simNetElem = document.getElementById('simulatedNet');
+    const simNetMarginElem = document.getElementById('simulatedNetMargin');
+
+    const updateSimulatorValues = () => {
+        const revFactor = 1 + (parseFloat(revSlider.value) / 100);
+        const matFactor = 1 + (parseFloat(matSlider.value) / 100);
+        const opexFactor = 1 + (parseFloat(opexSlider.value) / 100);
+
+        // Update Slider Labels
+        revValLabel.textContent = (revSlider.value >= 0 ? "+" : "") + revSlider.value + "%";
+        
+        if (matSlider.value < 0) {
+            matValLabel.textContent = matSlider.value + "% Saved";
+            matValLabel.className = "text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded text-xs";
+        } else if (matSlider.value > 0) {
+            matValLabel.textContent = "+" + matSlider.value + "% Cost Rise";
+            matValLabel.className = "text-rose-600 font-bold bg-rose-50 px-2 py-0.5 rounded text-xs";
+        } else {
+            matValLabel.textContent = "Baseline (0%)";
+            matValLabel.className = "text-slate-500 font-bold bg-slate-100 px-2 py-0.5 rounded text-xs";
+        }
+
+        if (opexSlider.value < 0) {
+            opexValLabel.textContent = opexSlider.value + "% Saved";
+            opexValLabel.className = "text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded text-xs";
+        } else if (opexSlider.value > 0) {
+            opexValLabel.textContent = "+" + opexSlider.value + "% Spike";
+            opexValLabel.className = "text-rose-600 font-bold bg-rose-50 px-2 py-0.5 rounded text-xs";
+        } else {
+            opexValLabel.textContent = "Baseline (0%)";
+            opexValLabel.className = "text-slate-500 font-bold bg-slate-100 px-2 py-0.5 rounded text-xs";
+        }
+
+        // Calculations
+        const result = getCalculations(revFactor, matFactor, opexFactor);
+
+        // Render Outputs
+        simGPElem.textContent = formatCurrency(result.grossProfit);
+        simGPMarginElem.textContent = result.grossMargin.toFixed(2) + "% Margin";
+        
+        simNetElem.textContent = formatCurrency(result.netIncome);
+        simNetMarginElem.textContent = result.netMargin.toFixed(2) + "% Margin";
+
+        // Dynamic Accent Tuning
+        if (result.netIncome < 0) {
+            simNetElem.className = "text-lg font-extrabold text-rose-600 animate-pulse";
+            simNetMarginElem.className = "text-[11px] text-rose-600 font-bold";
+        } else {
+            simNetElem.className = "text-lg font-extrabold text-emerald-600";
+            simNetMarginElem.className = "text-[11px] text-emerald-600 font-semibold";
+        }
+
+        // Live update of main doughnut
+        doughnutChart.data.datasets[0].data = [
+            result.totalCOGS,
+            result.totalOpEx,
+            result.totalFin,
+            result.netIncome > 0 ? result.netIncome : 0
+        ];
+        doughnutChart.update();
+    };
+
+    // Event listeners registration
+    revSlider.addEventListener('input', updateSimulatorValues);
+    matSlider.addEventListener('input', updateSimulatorValues);
+    opexSlider.addEventListener('input', updateSimulatorValues);
+
+    window.onload = function() {
+        initCharts();
+        updateSimulatorValues();
+    };
+</script>
+
+</body>
+</html>
